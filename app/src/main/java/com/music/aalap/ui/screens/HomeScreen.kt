@@ -581,23 +581,46 @@ private fun ContinueCard() {
 
 /**
  * Mondays and Tuesdays: last week in one line (minutes and top artist), opening Wrapped.
- * Read once per Home visit from the local history (500 entries, a few milliseconds).
+ * From 24 December to 7 January: the year's Wrapped instead, and it opens by itself once
+ * (the first time you come to Home in that week). Read in the background from the play log
+ * (the History list keeps only a day, so the card had stopped showing).
  */
 @Composable
 private fun LastWeekCard(navController: NavController) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val summary = remember {
-        val today = java.time.LocalDate.now()
-        if (today.dayOfWeek.value > 2) return@remember null
-        val week = com.music.aalap.data.preferences.ListeningPeriod.week(today.minusDays(7))
-        val plays = com.music.aalap.data.preferences.ListeningStats.plays(com.music.aalap.data.preferences.getListeningHistory(context))
-            .filter { java.time.Instant.ofEpochMilli(it.entry.ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate() in week }
-        val finished = plays.filter { !it.skipped }
-        if (finished.size < 5) return@remember null
-        val top = finished.map { it.entry.singer.substringBefore(",").trim() }.filter { it.isNotBlank() }
-            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-        (plays.sumOf { it.listenedMs } / 60_000) to top
-    } ?: return
+    val today = remember { java.time.LocalDate.now() }
+    val yearEnd = remember { com.music.aalap.data.preferences.WrappedStats.yearEndDue(today, 0) }
+    val summary by androidx.compose.runtime.produceState<Triple<String, Long, String?>?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val period = when {
+                yearEnd != null -> com.music.aalap.data.preferences.ListeningPeriod.year(yearEnd)
+                today.dayOfWeek.value <= 2 -> com.music.aalap.data.preferences.ListeningPeriod.week(today.minusDays(7))
+                else -> return@withContext null
+            }
+            val since = period.from.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val plays = com.music.aalap.data.preferences.ListeningStats.plays(com.music.aalap.data.preferences.WrappedSource.plays(context, since))
+                .filter { java.time.Instant.ofEpochMilli(it.entry.ts).atZone(java.time.ZoneId.systemDefault()).toLocalDate() in period }
+            val finished = plays.filter { !it.skipped }
+            if (finished.size < (if (period.isYear) 20 else 5)) return@withContext null
+            val top = finished.map { it.entry.singer.substringBefore(",").trim() }.filter { it.isNotBlank() }
+                .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+            Triple(if (period.isYear) "YOUR ${period.label} WRAPPED IS HERE" else "YOUR WEEK IN MUSIC", plays.sumOf { it.listenedMs } / 60_000, top)
+        }
+    }
+    val s = summary ?: return
+    fun open() {
+        if (yearEnd != null) com.music.aalap.data.preferences.WrappedSource.openYear = yearEnd
+        navController.navigate(Routes.Wrapped.route)
+    }
+    // The year-end story opens by itself, once a year.
+    androidx.compose.runtime.LaunchedEffect(s) {
+        val due = com.music.aalap.data.preferences.WrappedStats.yearEndDue(today, com.music.aalap.data.preferences.WrappedSource.shownYear(context))
+        if (due != null && due == yearEnd) {
+            com.music.aalap.data.preferences.WrappedSource.setShownYear(context, due)
+            kotlinx.coroutines.delay(1_200) // let Home settle first
+            open()
+        }
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -605,13 +628,13 @@ private fun LastWeekCard(navController: NavController) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xFF7A3A12), Color(0xFF2A1636))))
-            .clickable { navController.navigate(Routes.Wrapped.route) }
+            .clickable { open() }
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("YOUR WEEK IN MUSIC", color = Color(0xFFFFC56B), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(s.first, color = Color(0xFFFFC56B), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text(
-                "${summary.first} minutes" + (summary.second?.let { " · most of all $it" } ?: ""),
+                "${s.second} minutes" + (s.third?.let { " · most of all $it" } ?: ""),
                 color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )

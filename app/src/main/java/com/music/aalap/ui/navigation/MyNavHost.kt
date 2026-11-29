@@ -313,7 +313,9 @@ fun MyNavHost(
         }
 
         composable(Routes.Wrapped.route){
-            LaunchedEffect(Unit) {
+            // Full-screen story: the song Wrapped starts would bring the mini player back, so
+            // they stay hidden for as long as the story is open.
+            LaunchedEffect(bottomBarState.value, bottomBarPlayerState.value) {
                 bottomBarState.value = false
                 bottomBarPlayerState.value = false
             }

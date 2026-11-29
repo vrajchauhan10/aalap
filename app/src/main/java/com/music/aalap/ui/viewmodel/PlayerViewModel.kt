@@ -272,13 +272,14 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
      * Plays [song] on its own, then continues with recommendations for it (the shared
      * engine), instead of playing the list it was tapped from in order.
      */
-    fun playWithRadio(song: SongsModel, context: Context) {
+    fun playWithRadio(song: SongsModel, context: Context, showPlayer: Boolean = true) {
         com.music.aalap.data.recommendation.PlayContext.chose(song)
         updateQueue(listOf(song))
         updateSongState(song.coverUri, song.title, song.singer, true, song.id, 0, song.album)
         SongPlayer.playSong(song.url, context)
         appendRadio(song)
-        openPlayer()
+        // Wrapped plays your top song behind its story: the player stays closed there.
+        if (showPlayer) openPlayer()
     }
 
     /**

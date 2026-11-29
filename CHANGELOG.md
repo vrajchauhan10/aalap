@@ -4,6 +4,19 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.4.0 — 29 Nov 2026 (build 109)
+- **Wrapped is now a story.** Nine slides you tap through like Instagram (tap right for the
+  next, left to go back, hold to pause): your minutes, the song you couldn't stop playing, your
+  top artist, your top songs, the artists and songs new to you, when you listen, your languages,
+  your rasa (your mood, from Shringar to Shaant), and a summary.
+- **Your most-played song plays behind the story.** The speaker button turns it off and on.
+- **Share as video.** The whole story as a short video for Instagram or WhatsApp stories, or
+  share the summary as a picture.
+- **Your year, wrapped.** A new "This year" option; in the last week of December your year's
+  Wrapped opens by itself (once), with a card on Home until the first week of January.
+- **Wrapped counts everything again.** Since History keeps only a day, Wrapped and the Monday
+  "Your week in music" card were seeing just the last 24 hours; they now count every play.
+
 ## 9.3.0 — 28 Nov 2026 (build 108)
 - **Mix languages, your choice.** With several languages picked, a new **Mix languages** switch
   decides how they play. Off (the default): each queue stays in the language of the song you

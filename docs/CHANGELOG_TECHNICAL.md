@@ -4,6 +4,31 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## 2026-11-29 — 9.4.0 (109) Story Wrapped, year Wrapped, video share
+- `WrappedScreen` rewritten as a 9-slide story (progress bars, `Animatable` 7 s per slide on the
+  frame clock, so it stops when not drawn; `detectTapGestures` left third back / rest forward /
+  press pauses; `pointerInput(period, history)` — keyed on the slide state's keys, a stale handler
+  made taps no-ops). Slides: minutes, top song, top artist (cover of their most-played song), top 5,
+  new to you (first-ever play inside the period), listening clock (24 h bars, peak), languages and
+  rasa (`insightsOf`: `VibeStore.vibes/language` over the top 40 songs, IO, once per period), summary.
+- Plays come from `RecoDb.play_history` via `data/preferences/WrappedSource` (History keeps 24 h
+  since 9.0.0, so Wrapped and Home's `LastWeekCard` only saw a day); loaded once on IO.
+- `WrappedStats` (pure): `Rasa` (navarasa mapping of `Feel`), `rasas`, `hourLabel`, `peakHour`,
+  `listener`, `yearEndDue` (24 Dec–7 Jan, once per year via `WrappedSource.shownYear`).
+  `ListeningPeriod.year`, `isYear`, `unit`. Home `LastWeekCard` → year card in that window and
+  opens Wrapped once (`WrappedSource.openYear`).
+- Background song: `PlayerViewModel.playWithRadio(..., showPlayer = false)`; the Wrapped route keeps
+  the bottom bar and mini player hidden while open; speaker toggle = `SongPlayer.pause/play`.
+- `ui/share/WrappedVideo`: cards drawn at 1080×1920 → 720×1280, RGB→YUV420 (BT.601), H.264 via
+  `MediaCodec` (YUV420Flexible input images, explicit timestamps: 2 fps holds, 10 fps fades) +
+  `MediaMuxer`; no audio (label rights; share apps add music). Built on demand, off the main thread.
+  New drawables `ic_volume_on/off` (no extended icon set).
+- Tests: `WrappedStatsTest` (rasas, hours, peak, listener), `YearEndWrappedTest` (window, once,
+  year period). App 235 / innertube 6 / spotify 2 pass. Phone (release build): taps forward/back,
+  speaker playing → paused → playing, all 9 slides, video made and opened in WhatsApp's viewer.
+- Performance: nothing runs in the background; work happens only while Wrapped is open (one DB read,
+  one mood lookup per period) or when a video is asked for.
+
 ## 2026-11-28 — 9.3.0 (108) Mix languages toggle
 - `RecoPrefs.mixLanguages` (pref `mix_languages`, default false), `mixing(mixOn, mix)` (on and > 1
   language), `mainLanguage(mix)` (highest level; ties alphabetical), `queueLanguage(...)` (blank =
