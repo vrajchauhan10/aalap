@@ -4,6 +4,16 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## 2026-11-30 — 9.4.2 (110) Playlist Play all
+- `PlaylistScreen`: added a labelled Play all button that starts the original playlist
+  order from index 0. Song row taps still use `SmartPlay.fromList` for recommendations.
+- `SmartPlay.playAll`: clears a previously active shuffle before replacing the queue,
+  so ordered playback also works after a shuffled session.
+- No background work or new dependencies. Verification: app, innertube and Spotify unit
+  tests and release build passed; `scripts/release.sh --install` verified build 110 and the
+  signing key, then updated the S24 FE from 109. On the phone, Play all started the first
+  track of Trending Now India and Next moved to its second track.
+
 ## 2026-11-29 — 9.4.0 (109) Story Wrapped, year Wrapped, video share
 - `WrappedScreen` rewritten as a 9-slide story (progress bars, `Animatable` 7 s per slide on the
   frame clock, so it stops when not drawn; `detectTapGestures` left third back / rest forward /

@@ -191,6 +191,8 @@ object SmartPlay {
     fun playAll(context: Context, state: CurrentSongState, list: List<SongsModel>, name: String, index: Int = 0) {
         val song = list.getOrNull(index) ?: return
         job?.cancel()
+        // A previous shuffled queue must not change the order of this list.
+        state.updateShuffleState(false)
         state.updateQueue(list)
         state.updateSongState(song.coverUri, song.title, song.singer, true, song.id, index, name)
         SongPlayer.playSong(song.url, context.applicationContext)

@@ -295,6 +295,27 @@ fun PlaylistScreen(navController: NavController, playlistId: String, playlistNam
                                 }
                             }
 
+                            if (songs.isNotEmpty()) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clip(RoundedCornerShape(50))
+                                            .background(AppPalette)
+                                            .clickable { playlistViewModel.playAll(songs, playlist.name, context) }
+                                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                                    ) {
+                                        Icon(painterResource(R.drawable.play_svgrepo_com), null,
+                                            tint = com.music.aalap.ui.theme.OnSaffron, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Play all", color = com.music.aalap.ui.theme.OnSaffron,
+                                            fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+
                             Row(
                                 horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically,

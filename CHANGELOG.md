@@ -4,6 +4,11 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.4.2 — 30 Nov 2026 (build 110)
+- **Play a playlist in order.** The new Play all button starts at its first song and plays
+  every track in playlist order, even when another song is playing or shuffle was on.
+- Tapping an individual song still starts its recommendations.
+
 ## 9.4.0 — 29 Nov 2026 (build 109)
 - **Wrapped is now a story.** Nine slides you tap through like Instagram (tap right for the
   next, left to go back, hold to pause): your minutes, the song you couldn't stop playing, your
