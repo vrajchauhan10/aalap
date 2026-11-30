@@ -15,9 +15,11 @@ import com.music.aalap.data.recommendation.engine.Feedback.Kind as K
 /**
  * Starting music from a list.
  *
- *  - Tap a song in Liked Songs, a playlist, Downloads or an artist's songs: that song
- *    plays, then recommendations that fit it, with songs from the list mixed in now and
- *    then at random (only ones that fit). The rest of the list doesn't play in order.
+ *  - Tap a song in Liked Songs, Downloads or an artist's songs: that song plays,
+ *    then recommendations that fit it, with songs from the list mixed in now and
+ *    then at random (only ones that fit).
+ *  - Tap a song in a playlist: the playlist screen calls [playAll] at its visible
+ *    position, so the remaining playlist tracks play in order.
  *  - The list's Play or Shuffle button: the whole list, as before ([playAll]).
  *
  * Offline, or for a list of three songs or fewer, a tap plays the list from that song,
@@ -194,7 +196,10 @@ object SmartPlay {
         // A previous shuffled queue must not change the order of this list.
         state.updateShuffleState(false)
         state.updateQueue(list)
-        state.updateSongState(song.coverUri, song.title, song.singer, true, song.id, index, name)
+        // updateQueue folds repeated track ids into one entry; keep the active index
+        // aligned with the queue that Next and the playback service will actually use.
+        val queueIndex = state.queue.value.indexOfFirst { it.id == song.id }
+        state.updateSongState(song.coverUri, song.title, song.singer, true, song.id, queueIndex, name)
         SongPlayer.playSong(song.url, context.applicationContext)
         PlayContext.playingList(list, name)
     }

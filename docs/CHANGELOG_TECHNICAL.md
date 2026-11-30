@@ -4,6 +4,18 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## 2026-11-30 — 9.5.0 (111) Playlist order on every start
+- `PlaylistScreen`: Play all now passes `displaySongs`, not the unsorted source list;
+  each row passes its displayed index to `PlaylistViewModel.playAll`, replacing the
+  recommendation path only for playlist row taps.
+- `SmartPlay.playAll` aligns the selected index to the queue, which stores one entry
+  per track id, so Next reads the same position as the playback service.
+- No new background work or dependencies. Verification: app 235, innertube 6 and Spotify 2
+  unit tests passed; release build and signer check passed; `scripts/release.sh --install`
+  updated the S24 FE from build 110 to 111. On the phone, A–Z Play all started Aa Zara
+  and Next played Aadat; a tap on Banjaara started that mid-list track. The owner
+  confirmed the playlist continuation works.
+
 ## 2026-11-30 — 9.4.2 (110) Playlist Play all
 - `PlaylistScreen`: added a labelled Play all button that starts the original playlist
   order from index 0. Song row taps still use `SmartPlay.fromList` for recommendations.

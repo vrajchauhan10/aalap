@@ -4,6 +4,12 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.5.0 — 30 Nov 2026 (build 111)
+- **Playlists follow the order you see.** Play all starts with the first song in the
+  selected order: Custom, title A–Z, title Z–A or artist.
+- Tap any song in a playlist to play from that song onward in the same order. Its next
+  song is the next playlist song, rather than a recommendation.
+
 ## 9.4.2 — 30 Nov 2026 (build 110)
 - **Play a playlist in order.** The new Play all button starts at its first song and plays
   every track in playlist order, even when another song is playing or shuffle was on.

@@ -304,7 +304,7 @@ fun PlaylistScreen(navController: NavController, playlistId: String, playlistNam
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.clip(RoundedCornerShape(50))
                                             .background(AppPalette)
-                                            .clickable { playlistViewModel.playAll(songs, playlist.name, context) }
+                                            .clickable { playlistViewModel.playAll(displaySongs, playlist.name, context) }
                                             .padding(horizontal = 20.dp, vertical = 10.dp),
                                     ) {
                                         Icon(painterResource(R.drawable.play_svgrepo_com), null,
@@ -458,7 +458,7 @@ fun PlaylistScreen(navController: NavController, playlistId: String, playlistNam
                         com.music.aalap.ui.components.SongRow(
                             song = song,
                             playing = song.id == playlistViewModel.currentSongId.value,
-                            onClick = { playlistViewModel.playFromList(song, displaySongs, playlist.name, context) },
+                            onClick = { playlistViewModel.playAll(displaySongs, playlist.name, context, index) },
                             onMenu = { menuSong = song },
                             trailing = { com.music.aalap.ui.components.SongTasteTag(song, personalOnly = com.music.aalap.data.api.CHARTS.any { it.id == playlistId }, modifier = Modifier.padding(start = 8.dp)) },
                         )

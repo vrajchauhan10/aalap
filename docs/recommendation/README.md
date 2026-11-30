@@ -136,9 +136,11 @@ sufi, ghazal, classical, instrumental, devotional, folk, retro.
 
 ### Starting from a list
 
-Tap a song in Liked Songs, a playlist, Downloads or an artist's songs: that song plays,
-then recommendations that fit it, with songs from the list mixed in at random (about a
-third, only ones that fit). The list's Play and Shuffle buttons play the whole list.
+Tap a song in Liked Songs, Downloads or an artist's songs: that song plays, then
+recommendations that fit it, with songs from the list mixed in at random (about a
+third, only ones that fit). In a playlist, tapping a song plays that song and the
+remaining playlist tracks in the visible sort order. Play all starts at the first
+visible track; Shuffle plays the whole list in shuffled order.
 Albums play in order. Offline, a tap plays the list from that song.
 
 **Habit** is how often you played B within 30 minutes after A. It goes down again if you skipped B.
