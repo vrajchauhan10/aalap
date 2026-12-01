@@ -425,6 +425,8 @@ class PlaybackService : MediaLibraryService() {
 
     /** Advance the in-app queue one step in the given direction and start it. */
     private fun advance(forward: Boolean) {
+        // Back from the notification, headphones, widget or car: the same rule as the player.
+        if (!forward) { currentSongState.previous(applicationContext); return }
         val queue = currentSongState.queue.value
         if (queue.isEmpty()) return
         val curId = currentSongState.songId.value

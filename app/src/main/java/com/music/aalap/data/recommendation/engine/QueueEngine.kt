@@ -366,6 +366,7 @@ object QueueEngine {
             val langPool = (langRadio ?: sameLangRadio)?.takeIf { it.isCompleted && !it.isCancelled }?.let { runCatching { it.await() }.getOrNull() }.orEmpty()
             val globalOf = langPool + fused.associate { it.id to it.score / top }
             val sourcesOf = fused.associate { it.id to it.sources }
+            val ytRankOf = fused.mapNotNull { f -> f.ranks[Source.YOUTUBE]?.let { f.id to it } }.toMap()
             val extraPool = poolSongs.filter { it.id !in excluded }.shuffled(rnd).take(30)
             val extraIds = favouriteIds + trending.shuffled(rnd).take(25) + rediscoverIds.shuffled(rnd).take(20)
             // What plays after the session as a whole stays in the running at every step, so one
@@ -401,7 +402,7 @@ object QueueEngine {
                     song = s, global = global, session = sessionRank[s.id] ?: 0.0, vibe = v,
                     language = lang, taste = profile.taste(s.info, s.id, v), habit = habit,
                     trend = s.id in trending, familiar = s.id in profile.heard, liked = s.id in profile.liked,
-                    fromList = fromList, sources = sourcesOf[s.id].orEmpty(),
+                    fromList = fromList, sources = sourcesOf[s.id].orEmpty(), ytRank = ytRankOf[s.id],
                     rediscover = s.id in profile.rediscover,
                     // A surprise: new to you, by an artist you don't usually play, and it fits.
                     surprise = !profile.isNew && s.id !in profile.heard && s.id !in profile.liked &&

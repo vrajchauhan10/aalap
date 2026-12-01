@@ -5,7 +5,8 @@ package com.music.aalap.data.recommendation.engine
  * Fusion: the two big global signals count fully, the regional/similarity ones less.
  */
 enum class Source(val weight: Double) {
-    YOUTUBE(1.0),
+    // What YouTube Music listeners actually play after the song: the strongest signal.
+    YOUTUBE(1.4),
     SPOTIFY(1.0),
     JIOSAAVN(0.7),
     LASTFM(0.7),

@@ -1140,7 +1140,9 @@ fun PlayerConnectRow(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Playback speed: tap to cycle 0.75× → 1× → 1.25× → 1.5× → 2×.
-            var speed by remember { mutableStateOf(com.music.aalap.data.preferences.getPlaybackSpeed(context)) }
+            // Read again for each song: speed goes back to 1× when the song changes.
+            val songNow = androidx.hilt.navigation.compose.hiltViewModel<PlayerViewModel>().currentSongId.value
+            var speed by remember(songNow) { mutableStateOf(com.music.aalap.data.preferences.getPlaybackSpeed(context)) }
             var showSpeed by remember { mutableStateOf(false) }
             if (showSpeed) {
                 com.music.aalap.ui.components.SpeedSheet(

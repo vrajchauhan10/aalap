@@ -4,6 +4,29 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## 2026-12-01 — 9.6.0 (112) Apple Music-style queue, Back rule, per-song speed, YouTube-led picks
+- `di/QueueNav` (pure): Back = restart after 3 s (`RESTART_AFTER_MS`, Media3's default), else
+  the queue's previous index, else the previous song from History (put in front of the queue),
+  else repeat-all wraps, else restart. It used to always step back and wrap to the last song.
+  History: `played` (no repeats in a row, cap 100), `leaving` pops the song you go back from.
+- `CurrentSongState`: `played` (seeded from the 24 h history at first read), `previous(context,
+  restartFirst)`, `playFromHistory`; every song start adds to History. `PlayerViewModel
+  .playPreviousSong` and `PlaybackService.advance(false)` (notification, headset, widget, car,
+  app functions) go through it; the mini-player swipe passes `restartFirst = false`. A Back
+  within 5 s no longer triggers the skipped-song queue drop (`backAt`).
+- `QueueScreen`: History section (dimmed, tap = play now after the current song) above Now Playing;
+  `LazyListState` opens on Now Playing.
+- Speed: `updateSongState` resets speed to 1× when the song id changes; the player's speed chip
+  re-reads per song; sheet says "For this song only".
+- Engine: `Source.YOUTUBE` 1.0 → 1.4; `Weights.ESTABLISHED.global` 0.28 → 0.34 (0.38 failed the
+  romantic scenario's feel check); `Features.ytRank` from `Fused.ranks`; `QueuePicker.confirmed`
+  trusts YouTube's top 10 (`TRUSTED_YT_RANK`) when feel/era are unknown (known era/pace/genre and
+  the language rule still apply).
+- Tests: `QueueNavTest` (6), `EngineRulesTest` +1. App 242 / innertube 6 / spotify 2 pass. Phone
+  (release build): queue History above Now Playing; Back at 2:06 → 0:00, again → previous song
+  (also via media-session dispatch); 1.5× then Next → 1.0×; Back then Next returns to the song left.
+- Performance: no new background work; History is an in-memory list of ≤ 100 songs.
+
 ## 2026-11-30 — 9.5.0 (111) Playlist order on every start
 - `PlaylistScreen`: Play all now passes `displaySongs`, not the unsorted source list;
   each row passes its displayed index to `PlaylistViewModel.playAll`, replacing the

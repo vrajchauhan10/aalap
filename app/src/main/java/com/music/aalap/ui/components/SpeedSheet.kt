@@ -60,6 +60,7 @@ fun SpeedControl(speed: Float, onChange: (Float) -> Unit) {
             Text("Playback speed", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(formatSpeed(speed), color = Saffron, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
+        Text("For this song only. The next song plays at normal speed.", color = com.music.aalap.ui.theme.TextMuted, fontSize = 12.sp)
         Slider(
             value = speed,
             onValueChange = { onChange(snap(it)) },

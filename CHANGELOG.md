@@ -4,6 +4,18 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.6.0 — 1 Dec 2026 (build 112)
+- **A queue like Apple Music's.** The queue opens on the song that's playing, with what's next
+  below; scroll up for History, the songs that already played. Tap one to hear it again. History
+  is kept when you start something new.
+- **Back works the way you expect.** A few seconds into a song, Back starts it again; press it
+  again to go to the song before. At the start of something new, Back goes to what you played
+  before it. It no longer jumps to the last song of the queue. The same on the notification,
+  headphones, the widget and in the car.
+- **Speed is for one song.** Set 1.5× for a song and the next one plays at normal speed again.
+- **Next songs closer to what people play after a song.** YouTube Music's own top picks after
+  each song count for more and are no longer turned away just because Aalap doesn't know them yet.
+
 ## 9.5.0 — 30 Nov 2026 (build 111)
 - **Playlists follow the order you see.** Play all starts with the first song in the
   selected order: Custom, title A–Z, title Z–A or artist.

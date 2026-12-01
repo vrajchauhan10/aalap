@@ -109,6 +109,8 @@ data class Features(
     /** From the playlist you started from. */
     val fromList: Boolean = false,
     val sources: Set<Source> = emptySet(),
+    /** Its place in YouTube Music's Up next for the song before (1 = first), when it's there. */
+    val ytRank: Int? = null,
     /** A song you used to play a lot but haven't for a while. */
     val rediscover: Boolean = false,
     /** Fits the session but is outside your usual artists: a surprise. */
@@ -177,7 +179,9 @@ data class Targets(
 /** The score's parts, from what the world plays next to your own behaviour. */
 data class Weights(val global: Double, val session: Double, val fit: Double, val taste: Double, val habit: Double, val trend: Double) {
     companion object {
-        val ESTABLISHED = Weights(global = 0.28, session = 0.14, fit = 0.26, taste = 0.16, habit = 0.10, trend = 0.06)
+        // "What people play next" counts more (0.28 → 0.34): picks drifted to songs that merely fit
+        // the mood. Further (0.38) let a romantic queue lose its feel in the scenario test.
+        val ESTABLISHED = Weights(global = 0.34, session = 0.12, fit = 0.25, taste = 0.14, habit = 0.10, trend = 0.05)
         /** A new listener: no taste or habits yet, so the world's choices and the session's feel decide. */
         val NEW = Weights(global = 0.40, session = 0.18, fit = 0.34, taste = 0.0, habit = 0.0, trend = 0.08)
     }
@@ -516,6 +520,10 @@ object QueuePicker {
      * is). Pure, unit-tested.
      */
     fun confirmed(anchor: Anchor, f: Features): Boolean {
+        // YouTube Music's own top 10 after this song is what listeners really play next: trusted
+        // even before Aalap knows its feel or era (most were turned away for that, and the queue
+        // filled from mood playlists instead). Known era, pace, genre and language still apply.
+        if (f.ytRank != null && f.ytRank <= TRUSTED_YT_RANK) return true
         if (anchor.vibe != null && anchor.vibe.known && !(f.vibe.known && f.vibe.energyKnown)) return false
         // A song of another of your languages (Mix languages on) after a 2000s-or-newer song may
         // have no era yet: Aalap learns eras from playlists in each language, and a language you
@@ -525,6 +533,7 @@ object QueuePicker {
     }
 
     private const val ERA_00 = 3 // Trainer.ERAS index of the 2000s
+    const val TRUSTED_YT_RANK = 10
 
     private fun otherMixLanguage(anchor: Anchor, f: Features) =
         anchor.language.isNotBlank() && f.language.isNotBlank() && !LanguageGuess.same(anchor.language, f.language)

@@ -70,6 +70,14 @@ class EngineRulesTest {
         assertFalse(QueuePicker.confirmed(recentHindi.copy(language = ""), english))
     }
 
+    @Test fun youTubesTopTenAfterASongIsTrustedBeforeItsLabelsAreKnown() {
+        val anchor = Anchor(v(0.4, 95.0, Feel.ROMANTIC), era = 4, language = "")
+        val unknown = Features(Song("u", Candidate("New Song", "Someone")), 0.5, 0.0, Vibe.UNKNOWN, "hindi", 0.0, 0.0)
+        assertFalse(QueuePicker.confirmed(anchor, unknown))
+        assertTrue(QueuePicker.confirmed(anchor, unknown.copy(ytRank = 3)))
+        assertFalse(QueuePicker.confirmed(anchor, unknown.copy(ytRank = 25)))
+    }
+
     @Test fun sameSongInAnotherReleaseIsOneSong() {
         assertTrue(QueuePicker.sameTune("Dhadak Title Track", "Ajay Gogavale, Shreya Ghoshal", "Dhadak - Title Track", "Shreya Ghoshal, Ajay Gogavale"))
         assertFalse(QueuePicker.sameTune("Tum Hi Ho", "Arijit Singh", "Tum Se Hi", "Mohit Chauhan"))

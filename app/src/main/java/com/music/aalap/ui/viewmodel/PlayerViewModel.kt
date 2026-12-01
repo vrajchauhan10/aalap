@@ -308,15 +308,15 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
         openPlayer()
     }
 
-    // Function to play the previous song in the album
-    fun playPreviousSong(queueSongs : List<SongsModel>, context: Context) {
-        if (queueSongs.isEmpty()) return
-        val cur = currentPositionIn(queueSongs)
-        val prevIdx = if (cur > 0) cur - 1 else queueSongs.size - 1
-        val previousSong = queueSongs[prevIdx]
-        updateSongState(previousSong.coverUri, previousSong.title, previousSong.singer, true, previousSong.id, prevIdx, previousSong.album)
-        SongPlayer.playSong(previousSong.url, context)
-    }
+    /** Back: restarts the song if you're more than 3 s in, else the song before (see QueueNav). */
+    @Suppress("UNUSED_PARAMETER")
+    fun playPreviousSong(queueSongs : List<SongsModel>, context: Context, restartFirst: Boolean = true) =
+        currentSongState.previous(context, restartFirst)
+
+    /** What played before the current song, oldest first (the queue's History). */
+    val history: List<SongsModel> get() = com.music.aalap.di.QueueNav.withoutCurrent(currentSongState.played.value, currentSongId.value)
+
+    fun playFromHistory(song: SongsModel, context: Context) = currentSongState.playFromHistory(song, context)
 
     fun formatDuration(durationMillis: Long): String {
         // Unknown/unset lengths arrive as large negatives; never print those.

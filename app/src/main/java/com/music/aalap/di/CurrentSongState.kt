@@ -69,6 +69,64 @@ class CurrentSongState @Inject constructor() {
 
     @Volatile private var registeredIds: Set<Int> = emptySet()
 
+    // History: the songs that played, oldest first (the queue's History section and Back at the
+    // start of a queue). Kept across new queues; at start it's filled from the last day's plays.
+    private val _played: MutableState<List<SongsModel>> = mutableStateOf(emptyList())
+    private var playedSeeded = false
+    val played: State<List<SongsModel>> get() {
+        if (!playedSeeded) {
+            playedSeeded = true
+            if (_played.value.isEmpty()) _played.value = runCatching {
+                com.music.aalap.data.preferences.getListeningHistory(com.music.aalap.MyApplication.instance)
+                    .filter { it.url.isNotBlank() }.take(40).reversed()
+                    .map { SongsModel(it.songId, it.title, it.album, it.singer, it.image, it.url, it.spotifyTrackId, durationMs = it.durationMs) }
+                    .fold(emptyList<SongsModel>()) { acc, s -> QueueNav.played(acc, s) }
+            }.getOrDefault(emptyList())
+        }
+        return _played
+    }
+
+    /**
+     * Back, from anywhere (player, mini player, notification, headphones, widget, car): more than
+     * 3 s into the song starts it again; otherwise the song before (see [QueueNav]). Main thread.
+     */
+    fun previous(context: android.content.Context, restartFirst: Boolean = true) {
+        backAt = System.currentTimeMillis()
+        val q = _queue.value
+        val cur = q.indexOfFirst { it.id == _songId.value }.let { if (it >= 0) it else _songIndex.value.coerceIn(0, (q.size - 1).coerceAtLeast(0)) }
+        when (val b = QueueNav.back(SongPlayer.getCurrentPosition(), cur, q.size, played.value, _songId.value, loopsQueue, restartFirst)) {
+            QueueNav.Back.Restart -> SongPlayer.seekTo(0)
+            is QueueNav.Back.Index -> {
+                _played.value = QueueNav.leaving(played.value, _songId.value)
+                playNow(q[b.index], b.index, context)
+            }
+            is QueueNav.Back.FromHistory -> {
+                _played.value = QueueNav.leaving(played.value, _songId.value)
+                // Back in front of the queue, so Next returns to where you were.
+                updateQueue(listOf(b.song) + q.filter { it.id != b.song.id })
+                playNow(b.song, 0, context)
+            }
+        }
+    }
+
+    /** When Back last changed the song: leaving a song that way isn't skipping it. */
+    @Volatile private var backAt = 0L
+
+    /** Plays a song from History again: it goes right after the current song and starts now. */
+    fun playFromHistory(song: SongsModel, context: android.content.Context) {
+        val q = _queue.value
+        val cur = q.indexOfFirst { it.id == _songId.value }
+        val rest = q.filter { it.id != song.id }
+        val at = (rest.indexOfFirst { it.id == _songId.value } + 1).coerceAtLeast(0)
+        updateQueue(rest.take(at) + song + rest.drop(at))
+        if (cur >= 0 || q.isEmpty()) playNow(song, at, context)
+    }
+
+    private fun playNow(song: SongsModel, index: Int, context: android.content.Context) {
+        updateSongState(song.coverUri, song.title, song.singer, true, song.id, index, song.album)
+        SongPlayer.playSong(song.url, context)
+    }
+
     fun updateQueue(queue: List<SongsModel>) {
         // Playback finds the current track by id, and the queue screen keys rows by
         // id, so a track listed twice (e.g. in a playlist) is queued once.
@@ -210,6 +268,12 @@ class CurrentSongState @Inject constructor() {
     private var lastLoggedSongId = Int.MIN_VALUE
 
     fun updateSongState(coverUri: String, title: String, singer: String, playingState: Boolean, songId : Int, songIndex : Int, album : String) {
+        // Speed is for the song it was set on: a different song starts at normal speed (it used
+        // to stay at 1.5× for every song after). The same song again (repeat) keeps it.
+        if (songId != _songId.value && _songId.value != 0) {
+            val app = com.music.aalap.MyApplication.instance
+            if (com.music.aalap.data.preferences.getPlaybackSpeed(app) != 1f) SongPlayer.setSpeed(app, 1f)
+        }
         _coverUri.value = coverUri
         _title.value = title
         _album.value = album
@@ -219,6 +283,8 @@ class CurrentSongState @Inject constructor() {
         _songId.value = songId
         // Feed the system media notification (MediaSession) with the current track.
         SongPlayer.setNowPlayingMeta(title, singer, coverUri)
+        // History: every song that starts playing (not twice in a row).
+        if (playingState) _queue.value.firstOrNull { it.id == songId }?.let { _played.value = QueueNav.played(played.value, it) }
         // Persist the current track so a fresh launch can restore the session.
         if (playingState && title.isNotBlank()) {
             _queue.value.firstOrNull { it.id == songId }?.let { track ->
@@ -266,6 +332,8 @@ class CurrentSongState @Inject constructor() {
                 com.music.aalap.data.recommendation.engine.QueueEngine.onPlay(com.music.aalap.MyApplication.instance, track, upcoming = upcoming) { drop ->
                     // You skipped a song the engine queued: drop the queued ones too much like it.
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        // You went back: the song you left comes up next again, so nothing is dropped.
+                        if (System.currentTimeMillis() - backAt < 5_000) return@post
                         val now = _queue.value
                         val cur = now.indexOfFirst { it.id == _songId.value }
                         if (cur >= 0) _queue.value = now.filterIndexed { i, s -> i <= cur || s.id !in drop }

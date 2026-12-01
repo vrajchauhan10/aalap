@@ -82,6 +82,11 @@ fun QueueScreen(navController: NavController) {
     val curIdx = queue.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
     val upcoming = if (queue.isNotEmpty()) queue.drop(curIdx + 1) else emptyList()
     val current = queue.getOrNull(curIdx)
+    // History (what played before this song, oldest first), above Now Playing as in Apple Music:
+    // the queue opens on Now Playing and you scroll up to see it.
+    val history = playerViewModel.history.takeLast(50)
+    val historyItems = if (history.isEmpty()) 0 else history.size + 1 // + its heading
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = historyItems)
 
     // Drag-to-reorder state: which upcoming row is dragged and its live offset.
     var draggingId by remember { mutableIntStateOf(-1) }
@@ -142,11 +147,24 @@ fun QueueScreen(navController: NavController) {
         }
 
         LazyColumn(
+            state = listState,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
         ) {
+            if (history.isNotEmpty()) {
+                item(key = "history") {
+                    Text("History", color = T, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(20.dp, 14.dp, 16.dp, 6.dp))
+                }
+                items(history.size, key = { "h${it}_${history[it].id}" }) { i ->
+                    val song = history[i]
+                    // Played already: dimmed; a tap plays it again right now (the queue after it stays).
+                    Box(Modifier.graphicsLayer { alpha = 0.6f }) {
+                        QueueRow(song = song, number = 0, showHandle = false, onClick = { playerViewModel.playFromHistory(song, context) })
+                    }
+                }
+            }
             current?.let {
                 item(key = "now") { NowPlayingCard(it, playingFrom, playerViewModel.currentSongPlayingState.value) }
             }
@@ -323,6 +341,7 @@ private fun QueueRow(
     onDragStart: () -> Unit = {},
     onDragEnd: () -> Unit = {},
     onDragDelta: (Float) -> Unit = {},
+    showHandle: Boolean = true,
 ) {
     // The dragged row lifts: a touch bigger, outlined, above the rest.
     val lift by androidx.compose.animation.core.animateFloatAsState(if (isDragging) 1f else 0f, label = "lift")
@@ -345,7 +364,7 @@ private fun QueueRow(
             .clickable { onClick() }
             .padding(10.dp, 8.dp)
     ) {
-        Text("$number", color = com.music.aalap.ui.theme.TextMuted, fontSize = 13.sp, modifier = Modifier.width(24.dp))
+        Text(if (number > 0) "$number" else "", color = com.music.aalap.ui.theme.TextMuted, fontSize = 13.sp, modifier = Modifier.width(24.dp))
         GlideImage(
             modifier = Modifier
                 .size(48.dp)
@@ -375,7 +394,7 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(
+        if (showHandle) Icon(
             imageVector = Icons.Default.Menu,
             contentDescription = "Drag to reorder",
             tint = com.music.aalap.ui.theme.TextMuted,

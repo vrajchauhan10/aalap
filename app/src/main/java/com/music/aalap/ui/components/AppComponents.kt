@@ -219,7 +219,8 @@ fun MiniPlayer(navController: NavHostController) {
                                 swipe.animateTo(dir * size.width, androidx.compose.animation.core.tween(160))
                                 if (queue.isNotEmpty()) {
                                     if (dir < 0) miniPlayerViewModel.playNextSongs(queue, context)
-                                    else miniPlayerViewModel.playPreviousSong(queue, context)
+                                    // A swipe always changes the song (Back's restart is for the button).
+                                    else miniPlayerViewModel.playPreviousSong(queue, context, restartFirst = false)
                                 }
                                 swipe.snapTo(-dir * size.width * 0.5f)
                                 swipe.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 400f))
