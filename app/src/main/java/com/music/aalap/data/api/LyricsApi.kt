@@ -160,6 +160,19 @@ object LyricsApi {
         return best?.let { runCatching { parse(it) }.getOrNull() }
     }
 
+    /**
+     * Lyrics of up to [limit] songs titled [title], whoever sings them: for checking a typed lyric
+     * line against a video whose channel isn't the artist (the line decides, not the artist).
+     */
+    suspend fun byTitle(title: String, limit: Int = 3): List<Lyrics> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val t = cleanTitle(title)
+        val body = httpGet("$BASE/search?track_name=${enc(t)}") ?: return@withContext emptyList()
+        val arr = runCatching { JSONArray(body) }.getOrNull() ?: return@withContext emptyList()
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .filter { o -> matchKey(cleanTitle(o.optString("trackName"))).let { k -> k.isNotEmpty() && (k.contains(matchKey(t)) || matchKey(t).contains(k)) } }
+            .take(limit).mapNotNull { runCatching { parse(it) }.getOrNull() }
+    }
+
     private fun matchKey(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
     /**

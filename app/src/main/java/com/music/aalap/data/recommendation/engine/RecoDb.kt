@@ -319,6 +319,14 @@ class RecoDb private constructor(context: Context) :
 
     /** Tags [ids] with [tag] from [src] (re-tagging keeps the higher weight and the new time). */
     @Synchronized
+    /**
+     * Forgets learned labels (mood, era, genre, and those guessed from neighbours) not confirmed
+     * since [before]: called when a clean retrain has finished, so labels are never missing meanwhile.
+     */
+    fun clearLearnedTagsBefore(before: Long) {
+        writableDatabase.execSQL("DELETE FROM song_tags WHERE src IN ('mood', 'era', 'genre', 'near') AND at < ?", arrayOf(before))
+    }
+
     fun putTags(ids: Collection<String>, tag: String, src: String, weight: Double, at: Long = System.currentTimeMillis()) {
         if (ids.isEmpty()) return
         val db = writableDatabase

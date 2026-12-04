@@ -4,6 +4,21 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.7.0 — 4 Dec 2026 (build 113)
+- **Next songs follow the song you started.** Rap leads to rap, a bhajan to bhajans, a Gujarati
+  song to Gujarati songs, a Punjabi party song to Punjabi party songs. Genres that clash (party
+  or rap, then acoustic, sufi or lofi) no longer follow each other, and a song you start in a
+  language you didn't pick keeps its queue in that language.
+- **Aalap learns much more music.** Every language you play is learned (and on Wi-Fi every language
+  Aalap has), each with its own kinds of songs: bhajans and aartis, garba and dandiya, bhangra and
+  gurbani, lavani, kuthu, Rabindra sangeet, desi hip-hop, and English rock, EDM, R&B, indie and
+  more. It keeps learning by itself; remixes and lofi versions no longer change how the original
+  is understood.
+- **Search by lyrics, like YouTube.** Type a line and the song it's from comes first, with the
+  line shown and your words highlighted (Hindi lyrics written in Hindi letters too). Below it,
+  five related songs that play.
+- The same bhajan by different singers no longer plays twice in one queue.
+
 ## 9.6.0 — 1 Dec 2026 (build 112)
 - **A queue like Apple Music's.** The queue opens on the song that's playing, with what's next
   below; scroll up for History, the songs that already played. Tap one to hear it again. History

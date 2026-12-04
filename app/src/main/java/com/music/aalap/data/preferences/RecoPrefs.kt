@@ -97,11 +97,16 @@ object RecoPrefs {
             .firstOrNull()?.key.orEmpty()
 
     /**
-     * The one language a queue stays in ("" = blend, when [mixing]): the song you started's,
+     * The one language a queue stays in ("" = blend, when [mixing]): the song you started's
+     * (even outside your languages, when [youChose] it),
      * else the session's; when neither is one of your languages, your main language. Before
      * you've chosen languages, the song's (or session's) language, as before.
      */
-    fun queueLanguage(mix: Map<String, Double>, mixOn: Boolean, songLang: String, sessionLang: String): String {
+    fun queueLanguage(mix: Map<String, Double>, mixOn: Boolean, songLang: String, sessionLang: String, youChose: Boolean = false): String {
+        // A song you started yourself in a language you didn't pick (Brown Rang, Punjabi, with only
+        // Hindi on): its queue stays in its language. It used to switch to Hindi and drop all 34
+        // Punjabi follow-ups, so Hindi romantic songs came after a Punjabi party song.
+        if (youChose && songLang.isNotBlank() && mix.isNotEmpty() && !languageAllowed(mix, songLang)) return songLang
         if (mixing(mixOn, mix)) return ""
         if (mix.isEmpty()) return songLang.ifBlank { sessionLang }
         return listOf(songLang, sessionLang).firstOrNull { it.isNotBlank() && languageAllowed(mix, it) } ?: mainLanguage(mix)

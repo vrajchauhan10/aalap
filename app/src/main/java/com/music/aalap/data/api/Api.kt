@@ -18,6 +18,9 @@ import com.music.aalap.data.entity.HomeSection
 import com.music.aalap.data.entity.SearchResults
 import com.music.aalap.data.entity.SongsModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
@@ -386,8 +389,28 @@ class Api @Inject constructor(
                 emit(Response.Success(music.copy(songs = first.songs, topSong = first.top)))
                 val yt = runCatching { youTubeSongs(query) }.getOrDefault(emptyList())
                 val merged = SearchTop.merge(query, music.songs, yt, mix)
-                val withYt = music.copy(songs = merged.songs, topSong = merged.top, topByLyrics = merged.byLyrics)
+                var withYt = music.copy(songs = merged.songs, topSong = merged.top, topByLyrics = merged.byLyrics)
                 if (yt.isNotEmpty()) emit(Response.Success(withYt))
+                // Like YouTube's search: the song a typed lyric line is really from (checked against
+                // its lyrics), that line, and songs that go with the top one.
+                val checked = runCatching { lyricCheck(query, withYt.topSong, yt, music.songs) }.getOrNull()
+                if (checked != null) {
+                    withYt = withYt.copy(
+                        topSong = checked.first, topByLyrics = checked.second.isNotBlank(), lyricLine = checked.second,
+                        songs = listOf(checked.first) + withYt.songs.filter { it.id != checked.first.id },
+                    )
+                    emit(Response.Success(withYt))
+                } else if (withYt.topByLyrics) {
+                    // Called a lyrics match, but its lyrics don't have the line: don't claim it.
+                    withYt = withYt.copy(topByLyrics = false)
+                }
+                withYt.topSong?.let { top ->
+                    val related = runCatching { relatedTo(top) }.getOrDefault(emptyList())
+                    if (related.isNotEmpty()) {
+                        withYt = withYt.copy(related = related)
+                        emit(Response.Success(withYt))
+                    }
+                }
                 val podcasts = Spotify.searchPodcasts(query, limit = 12)
                     .onFailure { Log.e("Api", "searchPodcasts FAILED: ${it.message}", it) }
                     .getOrNull()
@@ -452,6 +475,86 @@ class Api @Inject constructor(
     }
 
     /** YouTube Music's songs for [query] (its search matches lyrics too), in its own order. */
+    /**
+     * For a query that looks like a lyric line (3+ words): the song it's really from, checked
+     * against the lyrics of up to three candidates (YouTube Music's top result first, then our top
+     * pick and YouTube's first song), with the matching line. A title match from a small upload
+     * ("Tere Bina Kya Wajood Mera" by someone else) no longer beats the song the line is from (Tum
+     * Hi Ho). With no lyrics confirming any of them, YouTube's top result when our top only matched
+     * loosely, with no line. Null: keep what we have.
+     */
+    private suspend fun lyricCheck(query: String, ourTop: SongsModel?, yt: List<SongsModel>, spotify: List<SongsModel> = emptyList()): Pair<SongsModel, String>? = coroutineScope {
+        if (LyricMatch.words(query).size < 3) return@coroutineScope null
+        val ytTop = runCatching { com.metrolist.innertube.YouTube.searchTop(query).getOrNull() }.getOrNull()?.let { t ->
+            val db = com.music.aalap.data.recommendation.engine.RecoDb.get(context)
+            com.music.aalap.data.recommendation.engine.SongBridge.toSongsModel(db.resolve(
+                com.music.aalap.data.recommendation.engine.Candidate(title = t.title, artists = t.artists, durationSec = t.durationSec, cover = t.thumbnail, ytId = t.videoId)))
+        }
+        // YouTube's top result is personalised (on one phone "Tere Liye" for a Tum Hi Ho line), so its
+        // top videos join too: for a lyric line they're mostly the song's own video or lyric video.
+        val videos = runCatching { youTubeVideoTitles(query) }.getOrDefault(emptyList())
+        // Spotify's own top songs too: for "kesariya tera ishq hai piya" they hold the real Kesariya
+        // when YouTube (personalised) only offers uploads titled with the line.
+        val candidates = (listOfNotNull(ytTop, ourTop) + spotify.take(3) + yt.take(2) + videos)
+            .filter { it.title.isNotBlank() }.distinctBy { LyricMatch.words(it.title).joinToString(" ") + "|" + it.singer.substringBefore(",").lowercase() }.take(8)
+        val lines = candidates.map { c -> async { runCatching { lyricLineFor(c, query) }.getOrDefault("") } }.awaitAll()
+        candidates.zip(lines).firstOrNull { it.second.isNotBlank() }?.let { (song, line) ->
+            // A video won: play the song's own recording (found by its title), not the video.
+            val playable = if (song.id != VIDEO_ID) song else runCatching { youTubeSongs(song.title) }.getOrDefault(emptyList())
+                .firstOrNull { LyricMatch.words(it.title).take(3) == LyricMatch.words(song.title).take(3) } ?: return@let null
+            return@coroutineScope playable to line
+        }
+        // Nothing confirmed: YouTube's top result beats a weak pick of ours.
+        if (ytTop != null && ourTop != null && ytTop.id != ourTop.id &&
+            LyricMatch.words(ourTop.title).toSet().let { t -> LyricMatch.words(query).count { it in t } } < 2) ytTop to "" else null
+    }
+
+    private val VIDEO_ID = Int.MIN_VALUE + 7 // marks a video's title, not a playable song
+
+    /**
+     * The titles of YouTube's top 3 videos for [query], cleaned to the song's name ("Tum Hi Ho
+     * Aashiqui 2 Full Video Song | Aditya Roy Kapur" → "Tum Hi Ho Aashiqui 2"), for the lyrics check.
+     */
+    private suspend fun youTubeVideoTitles(query: String): List<SongsModel> {
+        val items = com.metrolist.innertube.YouTube.search(query, com.metrolist.innertube.YouTube.SearchFilter.FILTER_VIDEO)
+            .getOrNull()?.items.orEmpty().filterIsInstance<com.metrolist.innertube.models.SongItem>().take(3)
+        val noise = Regex("(?i)\\b(full|video|song|songs|lyrical|lyrics|lyric|official|audio|hd|4k|with)\\b")
+        return items.map { v ->
+            val title = v.title.substringBefore("|").replace(Regex("\\(.*?\\)|\\[.*?\\]"), " ").replace(noise, " ")
+                .replace(Regex("\\s+"), " ").trim().trimEnd('-', ':').trim()
+            SongsModel(VIDEO_ID, title, "", v.artists.joinToString { it.name }, v.thumbnail, "", durationMs = (v.duration ?: 0) * 1000)
+        }.filter { it.title.length >= 2 }
+    }
+
+    /** The line of [song]'s lyrics that [query] matches ("" when the lyrics aren't found). */
+    private suspend fun lyricLineFor(song: SongsModel, query: String): String {
+        // A video: its channel isn't the artist, so any song of that title whose lyrics have the line.
+        if (song.id == VIDEO_ID) return LyricsApi.byTitle(song.title).firstNotNullOfOrNull { l ->
+            LyricMatch.bestLine(l.lines.map { it.text }, query)
+        }.orEmpty()
+        val lyrics = LyricsApi.fetch(song.title, song.singer, song.album, song.durationMs / 1000) ?: return ""
+        return LyricMatch.bestLine(lyrics.lines.map { it.text }, query).orEmpty()
+    }
+
+    /**
+     * Five songs YouTube Music listeners play with [song] (its Up next). Official recordings only
+     * (the artist's own audio or video): a user's upload may be a cut, a cover, or blocked in your
+     * country, and a result that doesn't play is worse than none.
+     */
+    private suspend fun relatedTo(song: SongsModel): List<SongsModel> {
+        val id = com.music.aalap.di.SongPlayer.youTubeIdFor(song.url) ?: return emptyList()
+        val next = com.metrolist.innertube.YouTube.upNext(id).getOrNull().orEmpty()
+            .filter { it.videoId != id && (it.videoType == "MUSIC_VIDEO_TYPE_ATV" || it.videoType == "MUSIC_VIDEO_TYPE_OMV") }
+            .take(8)
+        if (next.isEmpty()) return emptyList()
+        val db = com.music.aalap.data.recommendation.engine.RecoDb.get(context)
+        return db.resolveAll(next.map {
+            com.music.aalap.data.recommendation.engine.Candidate(title = it.title, artists = it.artists, durationSec = it.durationSec, cover = it.thumbnail, ytId = it.videoId)
+        }).map(com.music.aalap.data.recommendation.engine.SongBridge::toSongsModel)
+            .filter { it.title.isNotBlank() && it.id != song.id && !com.music.aalap.data.recommendation.engine.QueuePicker.sameTune(it.title, it.singer, song.title, song.singer) }
+            .distinctBy { it.id }.take(5)
+    }
+
     private suspend fun youTubeSongs(query: String): List<SongsModel> {
         val items = com.metrolist.innertube.YouTube.search(query, com.metrolist.innertube.YouTube.SearchFilter.FILTER_SONG)
             .onFailure { Log.e("Api", "YouTube search failed", it) }

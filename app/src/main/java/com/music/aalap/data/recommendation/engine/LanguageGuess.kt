@@ -5,7 +5,13 @@ object LanguageGuess {
     // Words that give a title's language away (Latin-script titles, as they're usually written).
     private val PUNJABI = setOf("jatt", "kudi", "munda", "mundeya", "sohneya", "sohniye", "tenu", "mainu", "tainu", "ve", "yaar", "pind", "gabru", "jatti", "naal", "kitthe", "lagda", "nachna", "dil da", "teri meri", "chann", "akhiyan", "patiala", "mitran", "kaala", "laung", "lehenga", "rabba", "ishq da")
     private val GUJARATI = setOf("garba", "chogada", "mane", "tame", "ramzat", "dhol baje", "rang moro", "taari", "maari", "valam", "kesariyo", "mogal", "khodiyar", "dandiya")
-    private val HINDI = setOf("dil", "tum", "hai", "mera", "tera", "teri", "meri", "ishq", "pyaar", "pyar", "kya", "main", "hum", "ki", "ka", "ke", "se", "mein", "tujhe", "mujhe", "hoon", "kabhi", "zindagi", "sanam", "jaan", "aaj", "raat", "ye", "yeh", "woh", "kuch", "nahi", "tu", "hi", "ho", "bhi", "na", "aur", "saath")
+    private val HINDI = setOf(
+        // Devotional words (Hindi and Sanskrit bhajans, aartis, stotrams): a bhajan's title says it.
+        "ram", "shri", "shree", "shiv", "shiva", "krishna", "krishn", "hare", "jai", "jay", "om", "namah", "namo", "hanuman",
+        "chalisa", "aarti", "arti", "bhajan", "stotram", "stotra", "mantra", "govind", "govinda", "gopal", "keshavam",
+        "damodaram", "mahadev", "mahakal", "ganesh", "ganesha", "ganpati", "radha", "rani", "sita", "siya", "durga", "ambe",
+        "mata", "maa", "bhole", "bholenath", "shankar", "narayan", "vishnu", "hari", "bhagwan", "prabhu", "raghupati", "raghav",
+        "dil", "tum", "hai", "mera", "tera", "teri", "meri", "ishq", "pyaar", "pyar", "kya", "main", "hum", "ki", "ka", "ke", "se", "mein", "tujhe", "mujhe", "hoon", "kabhi", "zindagi", "sanam", "jaan", "aaj", "raat", "ye", "yeh", "woh", "kuch", "nahi", "tu", "hi", "ho", "bhi", "na", "aur", "saath")
     // Telugu and Tamil words as their titles are written in Latin letters ("Choosa Choosa",
     // "Kanulanu Thaake", "Neeve"). Only words that don't also mean something in Hindi.
     private val TELUGU = setOf("choosa", "choosi", "choodu", "chudu", "kanulanu", "kanulu", "kallu", "rendu", "mullu", "neeve", "nene", "nenu", "nuvvu", "nuvve", "ninnu", "ninne", "ninnila", "inkem", "kaavaale", "kavali", "endhuko", "enduko", "emaindi", "premalo", "manasu", "manase", "pilla", "chinnadana", "gundello", "gunde", "andala", "aakasam", "choopu", "naalo", "neelo", "nuvvante", "kaavali", "vachindi", "undi", "ledu", "telusa", "cheppu", "padipoya", "bava", "ammadi", "ramuloo", "ramulamma", "samajavaragamana", "butta", "bomma")

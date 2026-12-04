@@ -149,6 +149,36 @@ object YouTube {
         }.filter { it.videoId != videoId }
     }
 
+    /** YouTube Music's big "Top result" card for a search, when it's something that plays. */
+    data class TopResult(val videoId: String, val title: String, val artists: String, val thumbnail: String, val durationSec: Int)
+
+    /**
+     * The "Top result" of an unfiltered search: for a line of lyrics it's usually the song they're
+     * from (YouTube matches lyrics there), which the Songs filter can leave out entirely (for
+     * "tujhse juda agar ho jaayenge" it showed Tum Hi Ho on top and not in Songs).
+     */
+    suspend fun searchTop(query: String): Result<TopResult?> = runCatching {
+        val json = Json.parseToJsonElement(innerTube.search(WEB_REMIX, query, null).bodyAsText())
+        val card = findAll(json, "musicCardShelfRenderer").firstOrNull() ?: return@runCatching null
+        val titleRun = card["title"].obj()?.get("runs").arr()?.firstOrNull().obj()
+        val videoId = titleRun?.get("navigationEndpoint").obj()?.get("watchEndpoint").obj()?.get("videoId").str()
+            ?: card["onTap"].obj()?.get("watchEndpoint").obj()?.get("videoId").str()
+            // Shown as an "Episode" (Tum Hi Ho is, for some lyric searches): its play button has it.
+            ?: findAll(card, "watchEndpoint").firstNotNullOfOrNull { it["videoId"].str() }
+            ?: return@runCatching null
+        // Subtitle: "Song • Arijit Singh • Aashiqui 2 • 4:22" (or "Video • …", "Episode • …").
+        val parts = runsText(card["subtitle"]).split(" • ").map { it.trim() }.filter { it.isNotBlank() }
+        val kinds = setOf("Song", "Video", "Episode", "Single", "EP")
+        // Dates, years, view counts and lengths aren't the artist ("Episode • 23 Mar 2013 • Arijit Singh").
+        val notArtist = Regex("^(\\d{1,2} \\w{3,9} \\d{4}|\\d{4}|[\\d.,]+[KMB]? (views|plays)|\\d+(:\\d{2})+)$", RegexOption.IGNORE_CASE)
+        val rest = (if (parts.firstOrNull() in kinds) parts.drop(1) else parts)
+        val duration = rest.lastOrNull()?.takeIf { it.matches(Regex("\\d+(:\\d{2})+")) }
+            ?.split(":")?.mapNotNull { it.toIntOrNull() }?.fold(0) { acc, n -> acc * 60 + n } ?: 0
+        val thumb = findAll(card["thumbnail"], "musicThumbnailRenderer").firstOrNull()
+            ?.get("thumbnail").obj()?.get("thumbnails").arr()?.lastOrNull().obj()?.get("url").str().orEmpty()
+        TopResult(videoId, runsText(card["title"]), rest.firstOrNull { !notArtist.matches(it) }.orEmpty().replace(" & ", ", "), thumb, duration)
+    }
+
     /** A song in the signed-in user's YouTube Music library. */
     data class LibrarySong(
         val videoId: String,

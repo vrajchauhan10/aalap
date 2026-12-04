@@ -282,11 +282,24 @@ fun SumUpSearchScreen(
                 // The song you meant (the original, or the one whose lyrics you typed): big, on top.
                 val topSong = results.topSong
                 if (topSong != null && (filter == SearchFilter.ALL || filter == SearchFilter.SONGS)) item(key = "song-top") {
-                    TopSongCard(topSong, results.topByLyrics) {
+                    TopSongCard(topSong, results.topByLyrics, results.lyricLine, text) {
                         recordRecent(topSong.toRecentItem())
                         searchViewModel.startRadioFromSong(topSong)
                         SongPlayer.playSong(topSong.url, context)
                         searchViewModel.updateSongState(topSong.coverUri, topSong.title, topSong.singer, true, topSong.id, 0, topSong.album)
+                    }
+                }
+                // Songs that go with the top one (YouTube Music's Up next for it), like YouTube's
+                // related results: five, playable ones only.
+                if (topSong != null && results.related.isNotEmpty() && filter == SearchFilter.ALL) {
+                    item(key = "related-head") {
+                        Text("Related to ${topSong.title}", color = com.music.aalap.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(20.dp, 12.dp, 16.dp, 2.dp))
+                    }
+                    items(results.related.size, key = { i -> "related-" + results.related[i].id }) { i ->
+                        val song = results.related[i]
+                        SearchSongRow(song, results.related, searchViewModel, onPlayed = { recordRecent(song.toRecentItem()) }, onLongClick = { menuSong = song })
                     }
                 }
                 // Searched for an artist: the artist first, as a card that opens their page.
@@ -698,12 +711,11 @@ fun ArtistTopSongs(top: SearchViewModel.ArtistTop, onOpenArtist: () -> Unit) {
  */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
-fun TopSongCard(song: SongsModel, byLyrics: Boolean, onPlay: () -> Unit) {
+fun TopSongCard(song: SongsModel, byLyrics: Boolean, lyricLine: String = "", query: String = "", onPlay: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 6.dp).clip(RoundedCornerShape(20.dp)).background(com.music.aalap.ui.theme.Surface).clickable { onPlay() }) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 6.dp)
-            .clip(RoundedCornerShape(20.dp)).background(com.music.aalap.ui.theme.Surface)
-            .clickable { onPlay() }.padding(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(14.dp),
     ) {
         GlideImage(
             model = song.coverUri, contentDescription = song.title, contentScale = ContentScale.Crop,
@@ -724,5 +736,23 @@ fun TopSongCard(song: SongsModel, byLyrics: Boolean, onPlay: () -> Unit) {
         ) {
             Icon(painterResource(R.drawable.play_svgrepo_com), contentDescription = "Play", tint = com.music.aalap.ui.theme.OnSaffron, modifier = Modifier.size(18.dp))
         }
+    }
+    // The lyric line you typed, your words in colour (as YouTube shows it).
+    if (lyricLine.isNotBlank()) {
+        val typed = com.music.aalap.data.api.LyricMatch.words(query).map(com.music.aalap.data.api.LyricMatch::skeleton).toSet()
+        val text = androidx.compose.ui.text.buildAnnotatedString {
+            Regex("[\\p{L}\\p{M}\\p{N}']+|[^\\p{L}\\p{M}\\p{N}']+").findAll(lyricLine).forEach { m ->
+                val w = m.value
+                // By sound, so your English letters light up the Devanagari word too.
+                if (com.music.aalap.data.api.LyricMatch.words(com.music.aalap.data.api.LyricMatch.latin(w)).any { com.music.aalap.data.api.LyricMatch.skeleton(it) in typed })
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = com.music.aalap.ui.theme.Saffron, fontWeight = FontWeight.SemiBold)).also { append(w); pop() }
+                else append(w)
+            }
+        }
+        Text("“", color = com.music.aalap.ui.theme.Saffron, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 0.dp))
+        Text(text, color = com.music.aalap.ui.theme.TextPrimary, fontSize = 15.sp, lineHeight = 21.sp,
+            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, maxLines = 3,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
+    }
     }
 }

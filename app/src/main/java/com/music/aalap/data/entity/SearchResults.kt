@@ -11,4 +11,8 @@ data class SearchResults(
     val topSong: SongsModel? = null,
     /** The top song was found by its lyrics, not its title. */
     val topByLyrics: Boolean = false,
+    /** The lyric line you typed, when the top song was found by its lyrics. */
+    val lyricLine: String = "",
+    /** What YouTube Music listeners play with the top song (official recordings only). */
+    val related: List<SongsModel> = emptyList(),
 )

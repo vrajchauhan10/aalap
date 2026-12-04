@@ -399,11 +399,48 @@ object QueuePicker {
      * A strong genre (rap, ghazal, sufi, devotional) of the song you started from carries on: on the
      * strict step a pick must share it (or not be known yet). Pure, unit-tested.
      */
+    /** High-energy genres and soft ones, which don't follow each other. */
+    private val LOUD_GENRES = setOf("rap", "dance", "rock", "metal", "edm")
+    private val SOFT_GENRES = setOf("acoustic", "lofi", "sufi", "ghazal", "devotional")
+
+    /** Whether [genres] clash with the start song's: loud after soft or soft after loud, nothing shared. Pure, unit-tested. */
+    fun clashes(anchorGenres: Set<String>, genres: Set<String>): Boolean {
+        if (anchorGenres.isEmpty() || genres.isEmpty() || genres.any { it in anchorGenres }) return false
+        val aLoud = anchorGenres.any { it in LOUD_GENRES }; val aSoft = anchorGenres.any { it in SOFT_GENRES }
+        val gLoud = genres.any { it in LOUD_GENRES }; val gSoft = genres.any { it in SOFT_GENRES }
+        return (aLoud && !aSoft && gSoft && !gLoud) || (aSoft && !aLoud && gLoud && !gSoft)
+    }
+
+    /**
+     * After a strong-genre song (rap, devotional, ghazal, sufi), a song with no genre known yet needs
+     * proof: YouTube Music listeners play it right after this one (its top 10). Untagged 90s dance
+     * numbers used to pass after a rap song. Pure, unit-tested.
+     */
+    fun provesStrongGenre(anchorGenres: Set<String>, f: Features): Boolean {
+        if (anchorGenres.none { it in Trainer.STRONG_GENRES } || f.genres.isNotEmpty()) return true
+        return f.ytRank != null && f.ytRank <= TRUSTED_YT_RANK
+    }
+
+    /**
+     * After a song that's clearly devotional (its own feel), every pick must sound devotional too:
+     * a devotional label alone let a romantic song through (Maiyya Mainu after Achyutam Keshavam),
+     * and the looser step let Pehli Dafa in. A pick whose feel isn't known yet needs the label.
+     * Pure, unit-tested.
+     */
+    fun keepsDevotion(anchor: Anchor, f: Features): Boolean {
+        if (anchor.vibe?.known != true || anchor.vibe.dominant != Feel.DEVOTIONAL) return true
+        if (!f.vibe.known) return "devotional" in f.genres
+        return (f.vibe.weights[Feel.DEVOTIONAL] ?: 0.0) >= 0.3
+    }
+
     fun keepsGenre(anchorGenres: Set<String>, genres: Set<String>, strict: Boolean): Boolean {
         // Devotional, ghazal and sufi only follow their own kind: a chant never lands in a dance queue.
         if (genres.any { it in Trainer.OWN_WORLD && it !in anchorGenres }) return false
         // Rap after a song known not to be rap: not on the strict step.
         if (strict && "rap" in genres && anchorGenres.isNotEmpty() && "rap" !in anchorGenres) return false
+        // Genres that clash never follow each other, on any step (a soft acoustic or lofi song after a
+        // Punjabi party track, a lofi song after rock), unless the song shares a genre with the start.
+        if (clashes(anchorGenres, genres)) return false
         val strong = anchorGenres.filter { it in Trainer.STRONG_GENRES }
         if (!strict || strong.isEmpty() || genres.isEmpty()) return true
         return genres.any { it in strong }
@@ -415,6 +452,17 @@ object QueuePicker {
      */
     fun stationEra(eras: List<Int>): Int? =
         eras.takeIf { it.size >= 4 }?.groupingBy { it }?.eachCount()?.maxByOrNull { it.value }?.takeIf { it.value * 5 >= eras.size * 3 }?.key
+
+    /**
+     * The language of a song we don't know it for, read from the songs suggested after it: the one
+     * at least 60% of 4+ known ones share (a Gujarati song is followed by Gujarati songs). Pure, unit-tested.
+     */
+    fun stationLanguage(languages: List<String>): String? {
+        val known = languages.map { it.lowercase().trim().let { l -> if (l == "urdu") "hindi" else l } }.filter { it.isNotBlank() }
+        if (known.size < 4) return null
+        val (lang, n) = known.groupingBy { it }.eachCount().maxByOrNull { it.value } ?: return null
+        return lang.takeIf { n * 5 >= known.size * 3 }
+    }
 
     fun stationGenres(genres: List<Set<String>>): Set<String> {
         val labelled = genres.filter { it.isNotEmpty() }
@@ -471,6 +519,8 @@ object QueuePicker {
             if (anchor != null && !confirmed(anchor, f)) return false
             if (prev != null && !flowOk(prev, v, anchorVibe, strict)) return false
             if (anchor != null && !keepsGenre(anchor.genres, f.genres, strict)) return false
+            if (anchor != null && !provesStrongGenre(anchor.genres, f)) return false
+            if (anchor != null && !keepsDevotion(anchor, f)) return false
             return anchor == null || fitsAnchor(anchor, v, f.era, strict, steer)
         }
         // Your liked songs often share the pace exactly; once they're over their share, a pace
@@ -543,9 +593,11 @@ object QueuePicker {
      * a shared artist and one title's words all inside the other's. Pure, unit-tested.
      */
     fun sameTune(aTitle: String, aArtists: String, bTitle: String, bArtists: String): Boolean {
-        if (!SongMatcher.artistsOverlap(aArtists, bArtists)) return false
         fun words(t: String) = SongMatcher.titleKey(t).split(' ').filter { it.isNotBlank() }.toSet()
         val a = words(aTitle); val b = words(bTitle)
+        // The same long title by another singer (bhajans, aartis, stotrams are sung by many): one song.
+        if (a.size >= 3 && a == b) return true
+        if (!SongMatcher.artistsOverlap(aArtists, bArtists)) return false
         if (a.isEmpty() || b.isEmpty()) return false
         return a.containsAll(b) || b.containsAll(a)
     }

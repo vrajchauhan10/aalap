@@ -78,10 +78,92 @@ class EngineRulesTest {
         assertFalse(QueuePicker.confirmed(anchor, unknown.copy(ytRank = 25)))
     }
 
+    @Test fun aSongYouStartKeepsItsOwnLanguage() {
+        val hindiOnly = mapOf("hindi" to 1.0, "punjabi" to 0.0)
+        // Brown Rang (Punjabi) started by you with only Hindi on: the queue stays Punjabi.
+        assertEquals("punjabi", RecoPrefs.queueLanguage(hindiOnly, false, "punjabi", "", youChose = true))
+        // A radio or station seed (not your choice) still follows your languages.
+        assertEquals("hindi", RecoPrefs.queueLanguage(hindiOnly, false, "punjabi", "", youChose = false))
+        assertEquals("hindi", RecoPrefs.queueLanguage(hindiOnly, false, "hindi", "", youChose = true))
+    }
+
+    @Test fun versionsDontTeachTheirOriginal() {
+        assertTrue(Trainer.isVersion("Brown Rang (LoFi Remix)"))
+        assertTrue(Trainer.isVersion("Tum Hi Ho - Slowed + Reverb"))
+        assertTrue(Trainer.isVersion("Kesariya (Unplugged)"))
+        assertTrue(Trainer.isVersion("Dilbar Mere (The Unwind Mix)"))
+        assertFalse(Trainer.isVersion("Brown Rang"))
+        assertFalse(Trainer.isVersion("DJ Waley Babu"))
+        assertFalse(Trainer.isVersion("Lover"))
+    }
+
+    @Test fun trainsTheLanguagesYouPlayAndEnglishHasItsOwnFeeds() {
+        assertEquals(listOf("hindi", "punjabi", "english"),
+            Trainer.trainLanguages(listOf("hindi"), mapOf("hindi" to 60.0, "punjabi" to 25.0, "english" to 10.0, "tamil" to 2.0)))
+        assertEquals(listOf("hindi"), Trainer.trainLanguages(listOf("Hindi"), emptyMap()))
+        val en = Trainer.feeds("english")
+        assertTrue(en.any { it.tag == "G_ROCK" } && en.any { it.tag == "G_RNB" } && en.any { it.tag == "G_RAP" })
+        assertTrue(en.none { "bollywood" in it.query })
+    }
+
+    @Test fun anUnknownLanguageIsReadFromWhatPlaysNext() {
+        assertEquals("gujarati", QueuePicker.stationLanguage(listOf("gujarati", "gujarati", "gujarati", "hindi", "", "gujarati")))
+        assertEquals(null, QueuePicker.stationLanguage(listOf("gujarati", "hindi", "hindi", "gujarati")))
+        assertEquals(null, QueuePicker.stationLanguage(listOf("gujarati", "gujarati", "")))
+    }
+
+    @Test fun eachLanguageLearnsItsOwnDevotionalDanceAndRap() {
+        assertTrue(Trainer.feeds("gujarati").any { "garba" in it.query })
+        assertTrue(Trainer.feeds("hindi").any { it.query == "bhajan" && it.tag == "DEVOTIONAL" })
+        assertTrue(Trainer.feeds("hindi").any { it.tag == "G_RAP" && "desi" in it.query })
+        assertTrue(Trainer.feeds("punjabi").any { "bhangra" in it.query })
+    }
+
+    @Test fun afterRapAnUntaggedSongNeedsYouTubesWord() {
+        val untagged = Features(Song("u", Candidate("Hai Hukku", "Someone")), 0.5, 0.0, v(0.8, 120.0, Feel.PARTY), "hindi", 0.0, 0.0)
+        assertFalse(QueuePicker.provesStrongGenre(setOf("rap"), untagged))
+        assertTrue(QueuePicker.provesStrongGenre(setOf("rap"), untagged.copy(ytRank = 4)))
+        assertTrue(QueuePicker.provesStrongGenre(setOf("rap"), untagged.copy(genres = setOf("rap"))))
+        assertTrue(QueuePicker.provesStrongGenre(setOf("pop"), untagged)) // pop isn't a strong genre
+    }
+
+    @Test fun afterADevotionalSongEveryPickSoundsDevotional() {
+        val bhajan = Anchor(v(0.35, 90.0, Feel.DEVOTIONAL), genres = setOf("devotional"))
+        fun pick(feel: Feel?, genres: Set<String>) =
+            Features(Song("p", Candidate("x", "y")), 0.5, 0.0, if (feel == null) Vibe.UNKNOWN else v(0.4, 90.0, feel), "hindi", 0.0, 0.0, genres = genres)
+        assertTrue(QueuePicker.keepsDevotion(bhajan, pick(Feel.DEVOTIONAL, setOf("devotional"))))
+        assertFalse(QueuePicker.keepsDevotion(bhajan, pick(Feel.ROMANTIC, setOf("devotional")))) // a mislabelled love song
+        assertFalse(QueuePicker.keepsDevotion(bhajan, pick(Feel.CHILL, setOf("pop"))))
+        assertTrue(QueuePicker.keepsDevotion(bhajan, pick(null, setOf("devotional"))))
+        assertFalse(QueuePicker.keepsDevotion(bhajan, pick(null, emptySet())))
+        // A start song only labelled devotional (its feel unknown, a Gujarati garba): no rule.
+        assertTrue(QueuePicker.keepsDevotion(Anchor(null, genres = setOf("devotional")), pick(Feel.PARTY, setOf("folk"))))
+    }
+
+    @Test fun bhajanTitlesReadAsHindi() {
+        assertEquals("hindi", com.music.aalap.data.recommendation.engine.LanguageGuess.of("Achyutam Keshavam Krishna Damodaram"))
+        assertEquals("hindi", com.music.aalap.data.recommendation.engine.LanguageGuess.of("Shree Hanuman Chalisa"))
+        assertEquals("hindi", com.music.aalap.data.recommendation.engine.LanguageGuess.of("Om Jai Jagdish Hare"))
+        assertEquals("english", com.music.aalap.data.recommendation.engine.LanguageGuess.of("Shape of You"))
+    }
+
+    @Test fun clashingGenresDontFollowEachOther() {
+        // A party/dance start: no acoustic, sufi or lofi after it, unless it shares a genre.
+        assertTrue(QueuePicker.clashes(setOf("dance", "rap"), setOf("acoustic")))
+        assertTrue(QueuePicker.clashes(setOf("rock"), setOf("lofi")))
+        assertTrue(QueuePicker.clashes(setOf("acoustic"), setOf("rap")))
+        assertFalse(QueuePicker.clashes(setOf("dance", "pop"), setOf("pop", "acoustic")))
+        assertFalse(QueuePicker.clashes(setOf("dance"), setOf("pop")))
+        assertFalse(QueuePicker.clashes(emptySet(), setOf("acoustic")))
+        assertFalse(QueuePicker.keepsGenre(setOf("dance", "pop"), setOf("sufi"), strict = false))
+    }
+
     @Test fun sameSongInAnotherReleaseIsOneSong() {
         assertTrue(QueuePicker.sameTune("Dhadak Title Track", "Ajay Gogavale, Shreya Ghoshal", "Dhadak - Title Track", "Shreya Ghoshal, Ajay Gogavale"))
         assertFalse(QueuePicker.sameTune("Tum Hi Ho", "Arijit Singh", "Tum Se Hi", "Mohit Chauhan"))
         assertFalse(QueuePicker.sameTune("Kesariya", "Arijit Singh", "Tum Hi Ho", "Arijit Singh"))
+        assertTrue(QueuePicker.sameTune("Karpur Gauram Karunavtaram", "Singer A", "Karpur Gauram Karunavtaram", "Singer B"))
+        assertFalse(QueuePicker.sameTune("Intro", "Singer A", "Intro", "Singer B"))
     }
 
     @Test fun mainLanguageIsTheOneSetHighest() {
@@ -142,7 +224,7 @@ class EngineRulesTest {
         val feeds = Trainer.feeds("hindi")
         assertTrue(feeds.any { it.query == "90s bollywood songs" && it.tag == "ERA_90" })
         assertTrue(feeds.any { it.query == "hindi rap hip hop" && it.kind == "genre" })
-        assertEquals(7, feeds.count { it.kind == "mood" })
+        assertEquals(8, feeds.count { it.kind == "mood" }) // 7 + bhajan
         assertEquals(6, feeds.count { it.kind == "era" })
         assertTrue(feeds.any { it.tag == "ERA_5060" })
         assertTrue(Trainer.feeds("punjabi").any { it.query == "90s punjabi songs" })

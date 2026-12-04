@@ -4,6 +4,42 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## 2026-12-04 — 9.7.0 (113) Genre-aware queues, larger training, lyric search
+- Diagnosed on the phone (temporary release-build logs): Brown Rang (Punjabi) with only Hindi chosen
+  → queue switched to Hindi and dropped 34 Punjabi follow-ups; the confirmed pool ignored the queue
+  language; "(LoFi Remix)" versions merged with the original (matcher strips brackets) and tagged it
+  CHILL; Punjabi/English were never trained; rap anchors had era unknown, so the confirmed pool
+  returned party songs of any era; untagged songs passed strong-genre rules; English feeds tagged
+  bhajans LANG_english, so a bhajan queue became "English" and empty.
+- `RecoPrefs.queueLanguage(…, youChose)`: a song you start keeps its language (allowed for that queue
+  only). `QueueEngine`: confirmed pool checks `queueLang` and, for strong genres, `G_<genre>`; unknown
+  root language from `QueuePicker.stationLanguage` over the top 15 fused suggestions;
+  `Trainer.requestLanguage` for queue languages not yet learned.
+- `QueuePicker`: `clashes` (loud rap/dance/rock/metal/edm vs soft acoustic/lofi/sufi/ghazal/devotional,
+  all steps), `provesStrongGenre` (untagged picks after a strong genre need ytRank ≤ 10),
+  `keepsDevotion` (devotional-feel anchor → pick devotional feel ≥ 0.3, or tag when feel unknown),
+  `sameTune` treats identical ≥ 3-word titles as one song across singers.
+- `Trainer` v3: `isVersion` skips remix/lofi/slowed/unplugged/cover… tracks; English feeds of its own;
+  per-language extra feeds (bhajan/aarti/desi hip hop, garba/dandiya, bhangra/gurbani, lavani,
+  kuthu, rabindra/baul); `trainLanguages` = chosen + asked + played ≥ 3% (≤ 5), then all
+  `RecoPrefs.LANGUAGES` on Wi-Fi only; 6 playlists per feed on Wi-Fi; first round / new language /
+  > 2 weeks stale runs on mobile data (the loop's Wi-Fi break had stopped new languages);
+  stale learned tags purged after a full round (`RecoDb.clearLearnedTagsBefore`), never before.
+  English feeds don't tag LANG_english on titles that read Indian.
+- Language: `LanguageGuess` knows devotional words; `VibeStore.language` lets an Indian-reading
+  title override a stored/tagged "english".
+- Search: `YouTube.searchTop` (unfiltered "Top result" card); `Api.lyricCheck` verifies up to 8
+  candidates (YT top result, our top, Spotify top 3, YT songs, YT videos via `LyricsApi.byTitle`)
+  against real lyrics; `LyricMatch` (Devanagari → Latin, sound skeletons, best 1–2 lines);
+  `SearchResults.lyricLine/related`; `relatedTo` = YT Up next, official ATV/OMV only, 5.
+  `TopSongCard` shows the line with your words highlighted; "Related to …" section.
+- Tests: app 256 / innertube 6 / spotify 2 pass (new: LyricMatch ×5, engine rules ×11). Phone
+  (release build, engine log): Mere Gully Mein → 10/10 rap; Achyutam Keshavam → 10/10 devotional
+  Hindi; Char Bangdi Vadi Gadi → 10/10 Gujarati; Brown Rang → 10/10 Punjabi party; lyric searches
+  for Tum Hi Ho (two lines) and Kesariya matched with the line shown.
+- Performance: lyric checks only for 3+ word queries and are cancelled as you type; training is
+  background, paced, Wi-Fi for non-core languages; no per-song work added.
+
 ## 2026-12-01 — 9.6.0 (112) Apple Music-style queue, Back rule, per-song speed, YouTube-led picks
 - `di/QueueNav` (pure): Back = restart after 3 s (`RESTART_AFTER_MS`, Media3's default), else
   the queue's previous index, else the previous song from History (put in front of the queue),

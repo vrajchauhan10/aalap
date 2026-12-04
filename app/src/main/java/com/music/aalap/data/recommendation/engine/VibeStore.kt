@@ -148,7 +148,7 @@ object VibeStore {
 
     /** The song's language, or its artist's usual one. */
     fun language(context: Context, song: Song): String {
-        song.info.language.takeIf { it.isNotBlank() }?.let { return it.lowercase() }
+        song.info.language.takeIf { it.isNotBlank() }?.let { return indianTitleWins(it.lowercase(), song) }
         languages.get(song.id)?.let { return it }
         val key = SongMatcher.artistKeys(song.artists).firstOrNull().orEmpty()
         // What the song says about itself first ("(Telugu)", Tamil letters), then its singers.
@@ -159,8 +159,16 @@ object VibeStore {
             .ifBlank { guessLanguage(song.title, song.info.album) }
             // Learned from the language playlists it's on (Trainer).
             .ifBlank { labels(context, song).language }
-            .lowercase().also { languages.put(song.id, it) }
+            .lowercase()
+            // English from tags, but the title clearly reads Indian (a bhajan on an English chill
+            // playlist): the title wins. Such songs had made a bhajan queue "English".
+            .let { indianTitleWins(it, song) }
+            .also { languages.put(song.id, it) }
     }
+
+    /** "English" (stored or from tags) for a title that clearly reads Indian (a bhajan): the title wins. */
+    private fun indianTitleWins(lang: String, song: Song): String =
+        if (lang == "english") guessLanguage(song.title, song.info.album).takeIf { it.isNotBlank() && it != "english" } ?: lang else lang
 
     /**
      * What the trained playlists say about a song: its era (an index into [Trainer.ERAS]), its

@@ -295,21 +295,36 @@ object QueueEngine {
         )
         val rediscoverIds = profile.rediscover.toList()
         // Your languages (all of them: a language you turned off never plays, whatever the mix).
-        val mix = com.music.aalap.data.preferences.RecoPrefs.languageMix(context)
+        val chosenMix = com.music.aalap.data.preferences.RecoPrefs.languageMix(context)
         // "Mix languages" on: what plays after the seed is mostly in its own language, and the
         // other languages you asked for come from a radio of each in this feel (fetched
         // alongside; joins from the pick it's ready for), by their levels.
         val mixing = targets.languageMix.isNotEmpty()
-        val langRadio = if (!mixing || offline) null else scope.async { languageRadio(context, mix, state.lastVibe ?: Vibe.UNKNOWN) }
+        val langRadio = if (!mixing || offline) null else scope.async { languageRadio(context, chosenMix, state.lastVibe ?: Vibe.UNKNOWN) }
         // Mix off (the default), or one language: the queue stays in the language of the song
         // you started (else the session's, when it's clearly one; else your main language).
         // Turning on English beside Hindi used to start mixing English into a Hindi queue.
         // Other apps' "up next" drifts across languages (a Hindi song led to Tamil hits), so a
         // song known to be in another language doesn't play, whoever suggests it.
+        // The song you chose has no known language (a Gujarati song with an English-letter title):
+        // read it from what plays after it, so its queue stays in its language and it gets learned.
+        val rootLang = VibeStore.language(context, anchor ?: seed).ifBlank {
+            if (anchor == null || offline) "" else runCatching {
+                val ids = Fusion.fuse(ranked(context, anchor, SOURCE_TIMEOUT_MS)).take(15).map { it.id }
+                QueuePicker.stationLanguage(RecoDb.get(context).songs(ids).values.map { VibeStore.language(context, it) })
+            }.getOrNull().orEmpty()
+        }
         val queueLang = com.music.aalap.data.preferences.RecoPrefs.queueLanguage(
-            mix, mixing, VibeStore.language(context, anchor ?: seed),
+            chosenMix, mixing, rootLang,
             Session(sessionSongs, profile.dayPartFeel).languages.entries.maxByOrNull { it.value }?.takeIf { it.value >= 0.6 }?.key.orEmpty(),
+            youChose = anchor != null,
         )
+        // A language Aalap hasn't learned yet (a Punjabi song with only Hindi picked): learn it now,
+        // so its songs get their own moods, eras and genres instead of borrowing their neighbours'.
+        if (queueLang.isNotBlank() && !offline) Trainer.requestLanguage(context, queueLang)
+        // That language is allowed for this queue only (your settings don't change).
+        val mix = if (queueLang.isNotBlank() && chosenMix.isNotEmpty() && !com.music.aalap.data.preferences.RecoPrefs.languageAllowed(chosenMix, queueLang))
+            chosenMix + (queueLang.lowercase() to 0.01) else chosenMix
         // More songs in that language and feel, fetched only when the suggestions run short.
         var sameLangRadio: kotlinx.coroutines.Deferred<Map<String, Double>>? = null
         if (queueLang.isNotBlank()) RecoTrace.log("  language: staying in $queueLang (mix languages is off)")
@@ -442,13 +457,19 @@ object QueueEngine {
                     else if (d == Feel.HAPPY) listOf("HAPPY", "PARTY", "ROMANTIC")
                     else listOf("ROMANTIC", "SAD", "CHILL", d.name)
                 }.orEmpty()
-                val pool = runCatching { db.songsWithTags(eraTag, feels, 60) }.getOrDefault(emptyList())
+                // A strong genre (rap, devotional, ghazal, sufi) must be shared too: after a rap song the
+                // pool held any party song of any era (90s dance numbers after Mere Gully Mein).
+                val strongTag = anchorPoint.genres.firstOrNull { it in Trainer.STRONG_GENRES }?.let { listOf("G_" + it.uppercase()) }.orEmpty()
+                val pool = runCatching { db.songsWithTags(eraTag + strongTag, feels, 60) }.getOrDefault(emptyList())
                     .filter { it.id !in have && it.id !in excluded && SongBridge.appId(it) !in excludeAppIds && !feedback.blocked(it) && it.info.durationSec !in 1..89 &&
                         queued.none { (t, a) -> QueuePicker.sameTune(t, a, it.title, it.artists) } }
                 val pv = VibeStore.vibes(context, pool)
                 val confirmedPool = pool.mapNotNull { s ->
                     val lang = VibeStore.language(context, s)
                     if (mix.isNotEmpty() && !com.music.aalap.data.preferences.RecoPrefs.languageAllowed(mix, lang)) return@mapNotNull null
+                    // The queue's own language too: this pool skipped it, so after a Punjabi song the
+                    // (Hindi-trained) library filled the queue with Hindi romantic songs.
+                    if (queueLang.isNotBlank() && !LanguageGuess.same(lang, queueLang)) return@mapNotNull null
                     val v = pv[s.id] ?: return@mapNotNull null
                     Features(
                         song = s, global = 0.25, session = 0.0, vibe = v, language = lang,
