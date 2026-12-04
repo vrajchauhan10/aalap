@@ -360,6 +360,14 @@ object QueueEngine {
         if (langRadio != null) withTimeoutOrNull(6_000) { runCatching { langRadio.await() } }
         // The same song in two releases ("Dhadak Title Track" and "Dhadak - Title Track") played twice.
         val queued = mutableListOf(root.title to root.artists, seed.title to seed.artists)
+        // The music model: the song you started, this moment, and where the session is heading.
+        val model = runCatching { MusicModel.vectors(context) }.getOrDefault(emptyMap())
+        val rootVec = model[root.id]
+        val ctxVec = if (model.isEmpty()) null else runCatching { MusicModel.contextNow(context) }.getOrNull()
+        val steerVec = if (model.isEmpty()) null else runCatching { MusicModel.sessionSteer(context, userId) }.getOrNull()
+        // Songs the model puts nearest the one you started join the candidates (they still have to
+        // pass every rule: language, genre, era, pace).
+        val modelNear = if (rootVec == null) emptyList() else SongVec.nearest(rootVec, model, 40, setOf(root.id)).map { it.first }
         for (step in 0 until length) {
             RecoTrace.log("\n── Pick #${step + 1}: what comes after '${cur.title}'? ──")
             var ranked = if (offline) emptyMap() else ranked(context, cur, if (step == 0) SOURCE_TIMEOUT_MS else BACKGROUND_TIMEOUT_MS)
@@ -383,7 +391,9 @@ object QueueEngine {
             val sourcesOf = fused.associate { it.id to it.sources }
             val ytRankOf = fused.mapNotNull { f -> f.ranks[Source.YOUTUBE]?.let { f.id to it } }.toMap()
             val extraPool = poolSongs.filter { it.id !in excluded }.shuffled(rnd).take(30)
-            val extraIds = favouriteIds + trending.shuffled(rnd).take(25) + rediscoverIds.shuffled(rnd).take(20)
+            val curVec = model[cur.id]
+            val extraIds = favouriteIds + trending.shuffled(rnd).take(25) + rediscoverIds.shuffled(rnd).take(20) +
+                modelNear + (if (curVec == null || cur.id == root.id) emptyList() else SongVec.nearest(curVec, model, 15, setOf(cur.id)).map { it.first })
             // What plays after the session as a whole stays in the running at every step, so one
             // off pick can't drag the queue somewhere else (all candidates would follow it).
             val sessionIds = sessionRank.entries.sortedByDescending { it.value }.take(30).map { it.key }
@@ -407,6 +417,8 @@ object QueueEngine {
                 // Songs nobody suggested after this one only join if they fit the session (feel and language).
                 // (Offline every download is in the running: fit and pace still rank them.)
                 if (!offline && global == 0.0 && habit == 0.0 && (sessionRank[s.id] ?: 0.0) < 0.3 &&
+                    // …unless the music model says it's the same kind of song as the one you started.
+                    SongVec.cos(rootVec, model[s.id]) < 0.45 &&
                     (session.vibeScore(v) < (if (fromList) 0.5 else 0.62) || session.languageScore(lang) < 0.5)) return@mapNotNull null
                 // Your languages are a hard rule: an Off language, or a language nobody knows, never
                 // plays, however strongly it's suggested (both used to slip through).
@@ -532,6 +544,19 @@ object QueueEngine {
                 Labeler.learn(context, features.filter { (anchorPoint.era != null && it.era == null) || !it.vibe.known }
                     .sortedByDescending { it.global + it.session }.take(4).map { it.song })
             }
+            // Every candidate's music-model signals and key flow (one key lookup per step).
+            run {
+                val keys = runCatching { db.keys(features.map { it.song.id } + cur.id) }.getOrDefault(emptyMap())
+                val curKey = keys[cur.id]
+                features = features.map { f ->
+                    val v = model[f.song.id]
+                    f.copy(
+                        modelRoot = SongVec.cos(rootVec, v), modelCur = SongVec.cos(curVec, v),
+                        modelCtx = SongVec.cos(ctxVec, v), modelSteer = SongVec.cos(steerVec, v),
+                        harmony = Harmony.flow(curKey, keys[f.song.id]),
+                    )
+                }
+            }
             val picked = QueuePicker.pick(features, session, profile.isNew, state, targets, cur.artists, excluded, rnd,
                 com.music.aalap.data.recommendation.PlayContext.steer(), anchorPoint)
             val pick = picked?.let {
@@ -639,6 +664,8 @@ object QueueEngine {
                 val userId = RecoDb.userId(context)
                 val s = db.resolve(SongBridge.toCandidate(song))
                 db.recordPlay(userId, s.id, at)
+                // Where and when you listened, for the music model's context words.
+                runCatching { db.putPlayCtx(userId, at, ContextNow.tokens(context).joinToString(" ")) }
                 Personalizer.invalidate()
                 prefetch(context, s)
                 val prev = db.plays(userId, limit = 2).getOrNull(1)

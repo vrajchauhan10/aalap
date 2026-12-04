@@ -121,6 +121,16 @@ data class Features(
     val era: Int? = null,
     /** Its genres (rap, sufi, ghazal, indie…), when known. */
     val genres: Set<String> = emptySet(),
+    /** The music model ([SongVec], -1..1): how close it sits to the song you started… */
+    val modelRoot: Double = 0.0,
+    /** …and to the current song, */
+    val modelCur: Double = 0.0,
+    /** how well it suits now (time of day, weekend, headphones or car), */
+    val modelCtx: Double = 0.0,
+    /** and to where this session is heading (towards songs you finished, away from skips). */
+    val modelSteer: Double = 0.0,
+    /** How its key follows the current song's ([Harmony.flow], 0..1), when both are known. */
+    val harmony: Double? = null,
 )
 
 /**
@@ -200,6 +210,13 @@ enum class Steer { CALMER, ENERGY, SAME, NEW }
 object QueuePicker {
     const val TOP_N = 6
 
+    // How much the music model counts (the rest of the score is ~0.3–0.8).
+    const val MODEL_ROOT = 0.16
+    const val MODEL_CUR = 0.08
+    const val MODEL_CTX = 0.05
+    const val MODEL_STEER = 0.10
+    const val HARMONY = 0.06
+
     fun score(f: Features, session: Session, isNew: Boolean, state: PickState, targets: Targets): Scored {
         val w = if (isNew) Weights.NEW else Weights.ESTABLISHED
         val feel = session.vibeScore(f.vibe)
@@ -210,6 +227,14 @@ object QueuePicker {
         var s = w.global * f.global + w.session * f.session + w.fit * fit + w.taste * f.taste +
             w.habit * f.habit + w.trend * (if (f.trend) 1.0 else 0.0)
         val tags = LinkedHashSet<String>()
+        // The music model: the same kind of song as the one you started (and the one before), what
+        // suits this moment, and where this session is heading. Songs it doesn't know score 0 here.
+        val model = MODEL_ROOT * f.modelRoot.coerceAtLeast(0.0) + MODEL_CUR * f.modelCur.coerceAtLeast(0.0) +
+            MODEL_CTX * f.modelCtx.coerceAtLeast(0.0) + MODEL_STEER * f.modelSteer
+        if (model != 0.0) { s += model; if (f.modelRoot > 0.5) tags += "model-close" }
+        if (f.modelSteer < -0.3) tags += "session-away"
+        // In a key that flows from the song before (as DJs mix), a little higher; a clash a little lower.
+        f.harmony?.let { h -> s += HARMONY * (h - 0.5); if (h >= 0.85) tags += "in-key" }
 
         // A song clearly off the session's feel needs a lot to get in.
         if (session.vibe.known && f.vibe.known) when {

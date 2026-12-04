@@ -107,8 +107,56 @@ fun RecommendationSettings() {
             Text("›", color = com.music.aalap.ui.theme.TextMuted, fontSize = 22.sp)
         }
 
+        // The music model learns quietly in the background; only test (debug) builds show it.
+        if (com.music.aalap.BuildConfig.DEBUG) {
+            Spacer(Modifier.height(18.dp))
+            MusicModelRow()
+        }
+
         Spacer(Modifier.height(18.dp))
         FeedbackPanel()
+    }
+}
+
+/**
+ * Aalap's music model, learned on this phone from playlists and your listening: how many songs it
+ * knows, when it last learned, and a button to learn now (it also learns by itself).
+ */
+@Composable
+private fun MusicModelRow() {
+    val context = LocalContext.current
+    var stats by remember { mutableStateOf(com.music.aalap.data.recommendation.engine.MusicModel.stats(context)) }
+    var asked by remember { mutableStateOf(false) }
+    // Re-read while the screen shows a training just asked for (once every 3 s, for a minute at most).
+    androidx.compose.runtime.LaunchedEffect(asked) {
+        if (!asked) return@LaunchedEffect
+        repeat(20) { kotlinx.coroutines.delay(3_000); stats = com.music.aalap.data.recommendation.engine.MusicModel.stats(context) }
+        asked = false
+    }
+    val whenText = if (stats.trainedAt == 0L) "not trained yet" else {
+        val days = (System.currentTimeMillis() - stats.trainedAt) / 86_400_000L
+        "trained " + when (days) { 0L -> "today"; 1L -> "yesterday"; else -> "$days days ago" }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text("Music model", color = com.music.aalap.ui.theme.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                (if (stats.songs > 0) "Knows %,d songs, ".format(stats.songs) else "") + whenText +
+                    ". Learned on this phone from playlists and your listening (time of day, headphones, skips), and the key of each song.",
+                color = com.music.aalap.ui.theme.TextMuted, fontSize = 12.sp,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            if (asked) "Learning…" else "Train now",
+            color = com.music.aalap.ui.theme.Saffron, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(com.music.aalap.ui.theme.Saffron.copy(alpha = 0.14f))
+                .clickable(enabled = !asked) {
+                    asked = true
+                    com.music.aalap.data.recommendation.engine.Trainer.maybeRun(context, force = true)
+                    com.music.aalap.data.recommendation.engine.MusicModel.maybeTrain(context, force = true)
+                }.padding(horizontal = 14.dp, vertical = 8.dp),
+        )
     }
 }
 

@@ -4,6 +4,18 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.8.0 — 4 Dec 2026 (build 114)
+- **Aalap now has its own music model, learned on your phone.** It learns which songs belong
+  together from thousands of playlists and from your own listening, so next songs are the same
+  kind of song as the one you started, even when nothing else says so. It learns by itself in
+  the background; nothing leaves your phone.
+- **It knows the moment.** Morning or night, weekday or weekend, phone speaker or headphones:
+  the songs you play at such times come up more then.
+- **Songs flow in key.** Aalap hears each song's musical key as it plays and lines up songs that
+  blend into each other, as DJs do.
+- **It follows your skips.** Skip a couple of songs of one kind and the rest of the queue moves
+  away from it; songs you finish pull it closer.
+
 ## 9.7.0 — 4 Dec 2026 (build 113)
 - **Next songs follow the song you started.** Rap leads to rap, a bhajan to bhajans, a Gujarati
   song to Gujarati songs, a Punjabi party song to Punjabi party songs. Genres that clash (party

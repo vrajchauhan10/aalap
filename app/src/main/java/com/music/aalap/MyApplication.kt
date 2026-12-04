@@ -44,7 +44,9 @@ class MyApplication : Application(), androidx.appfunctions.service.AppFunctionCo
         com.music.aalap.di.Downloads.loadUnseen(this) // one small prefs read: the new-download dot
         // Each song's tempo and energy, measured as it plays, go to the recommendation engine.
         com.music.aalap.audio.AudioAnalysis.isMeasured = { song ->
-            com.music.aalap.data.recommendation.engine.VibeStore.tempoOf(this, song) != null
+            // Measured before, key included (songs measured before keys were heard get one more listen).
+            com.music.aalap.data.recommendation.engine.VibeStore.tempoOf(this, song) != null &&
+                com.music.aalap.data.recommendation.engine.VibeStore.keyTried(this, song)
         }
         com.music.aalap.audio.AudioAnalysis.onMeasured = { song, result ->
             com.music.aalap.data.recommendation.engine.VibeStore.saveAudio(this, song, result)

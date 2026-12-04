@@ -222,12 +222,20 @@ object VibeStore {
         db.audio(listOf(id))[id]?.bpm
     }.getOrNull()
 
+    /** Whether [song]'s key has been listened for (found or not). IO thread. */
+    fun keyTried(context: Context, song: SongsModel): Boolean = runCatching {
+        val db = RecoDb.get(context)
+        db.hasKey(db.resolve(SongBridge.toCandidate(song)).id)
+    }.getOrDefault(true)
+
     fun saveAudio(context: Context, song: SongsModel, r: com.music.aalap.audio.AudioFeatures.Result) {
         scope.launch {
             runCatching {
                 val db = RecoDb.get(context)
                 val s = db.resolve(SongBridge.toCandidate(song))
                 db.putAudio(s.id, r.bpm, r.energy, r.loudnessDb, r.beatStrength)
+                // Its key (or -1: listened, no clear key), so songs measured once aren't listened to again.
+                db.putKey(s.id, r.key ?: -1)
                 cache.remove(s.id)
                 SongMatcher.artistKeys(s.artists).firstOrNull()?.let { artists.remove(it) }
                 Log.d(TAG, "measured '${s.title}': " + "%.0f bpm, energy %.2f".format(r.bpm, r.energy))

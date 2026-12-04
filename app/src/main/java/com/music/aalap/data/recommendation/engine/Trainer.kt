@@ -127,6 +127,8 @@ object Trainer {
     /** Starts a round when one is due (a week since the last, or your languages changed) and on Wi-Fi. */
     fun maybeRun(context: Context, force: Boolean = false) {
         val c = context.applicationContext
+        // The music model retrains on its own schedule (daily, with enough new listening).
+        MusicModel.maybeTrain(c)
         val chosen = com.music.aalap.data.preferences.RecoPrefs.languageMix(c).filterValues { it > 0 }.keys
         if (chosen.isEmpty() || running) return
         // Also every language you actually play (Punjabi songs you start, English…): they were never
@@ -143,14 +145,17 @@ object Trainer {
         if (p.getInt("version", 2) < 3) {
             p.edit().putInt("version", 3).putLong("purge_before", System.currentTimeMillis()).putLong("at", 0L).putInt("done", 0).remove("langs").apply()
         }
-        val key = langs.joinToString(",") + "#v3"
+        // v4: playlists are also kept as sentences for the music model.
+        val key = langs.joinToString(",") + "#v4"
         val due = force || p.getString("langs", null) != key || System.currentTimeMillis() - p.getLong("at", 0) > WEEK
         if (!due) return
         // The first round runs on any network (a few MB, once): without it nothing knows its era or
         // genre. Weekly refreshes wait for Wi-Fi.
         // Two weeks without a refresh (you're rarely on Wi-Fi): it runs on mobile data too, so new
         // songs keep getting their labels by themselves.
-        val firstRound = p.getLong("at", 0) == 0L || System.currentTimeMillis() - p.getLong("at", 0) > 2 * WEEK
+        val firstRound = p.getLong("at", 0) == 0L || System.currentTimeMillis() - p.getLong("at", 0) > 2 * WEEK ||
+            // The music model has no playlists to learn from yet (first run after this update).
+            runCatching { RecoDb.get(c).seqCount() == 0 }.getOrDefault(false)
         // A language you just turned on runs at once too: until it has a round, none of its songs
         // know their era, so they can't join a mixed queue for long.
         val newLanguage = p.getString("langs", null)?.substringBefore('#')?.split(',')?.toSet()?.let { old -> langs.any { it !in old } } ?: true
@@ -178,6 +183,8 @@ object Trainer {
                     delay(1_500)
                 }
                 if (done >= all.size) {
+                    // New playlists read: the music model learns them now.
+                    MusicModel.maybeTrain(c, force = true)
                     p.getLong("purge_before", 0L).takeIf { it > 0 }?.let { before ->
                         runCatching { db.clearLearnedTagsBefore(before) }
                         p.edit().remove("purge_before").apply()
@@ -231,6 +238,8 @@ object Trainer {
             val cands = songs.filterNot { isVersion(it.title) || isVersion(it.album) }.map(SongBridge::toCandidate)
             // Covers and karaoke versions match the original by title: only the playlist's own artists' songs count.
             val ids = db.resolveAll(cands).zip(cands).filter { (s, c) -> SongMatcher.artistsOverlap(s.artists, c.artists) }.map { it.first.id }
+            // The playlist, in order, is also a sentence the music model learns from.
+            db.putSeq("pl:${pl.spotifyId}", ids)
             // The first playlist is the clearest example; the second still counts, a bit less.
             val w = if (n == 0) 1.0 else 0.8
             db.putTags(ids, feed.tag, feed.kind, w)

@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 /**
  * What the sound of a song says, measured on the phone while it plays: its tempo
- * (beats per minute) and energy (loudness, how strong the beat is, and tempo; 0..1).
+ * (beats per minute), energy (loudness, how strong the beat is, and tempo; 0..1) and key.
  * Feeds the recommendations (energy, and a smooth flow of tempo from song to song).
  *
  * Loudness is measured on overlapping windows of mono audio every [hop] samples (~6 ms);
@@ -17,7 +17,11 @@ import kotlin.math.sqrt
  */
 class AudioFeatures(private val sampleRate: Int, private val window: Int = 1024, private val hop: Int = 256) {
 
-    data class Result(val bpm: Double, val energy: Double, val loudnessDb: Double, val beatStrength: Double)
+    /** [key]: 0..23 (note × 2, +1 minor) from [KeyDetector], or null when unclear. */
+    data class Result(val bpm: Double, val energy: Double, val loudnessDb: Double, val beatStrength: Double, val key: Int? = null)
+
+    // The musical key, heard from the same audio.
+    private val keys = KeyDetector(sampleRate)
 
     private val rms = ArrayList<Float>()
     private val ring = FloatArray(window)
@@ -31,6 +35,7 @@ class AudioFeatures(private val sampleRate: Int, private val window: Int = 1024,
 
     /** Adds mono samples (-1..1). */
     fun add(samples: FloatArray, count: Int = samples.size) {
+        keys.add(samples, count)
         for (i in 0 until count) {
             val x = samples[i]
             val old = ring[pos]
@@ -101,6 +106,6 @@ class AudioFeatures(private val sampleRate: Int, private val window: Int = 1024,
         val loud = ((loudnessDb + 30) / 22).coerceIn(0.0, 1.0)
         val tempo = ((bpm - 70) / 70).coerceIn(0.0, 1.0)
         val energy = (0.3 * loud + 0.35 * beatStrength + 0.35 * tempo).coerceIn(0.0, 1.0)
-        return Result(bpm, energy, loudnessDb, beatStrength)
+        return Result(bpm, energy, loudnessDb, beatStrength, keys.result())
     }
 }

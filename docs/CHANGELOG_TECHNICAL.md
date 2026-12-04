@@ -4,6 +4,37 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## 2026-12-04 — 9.8.0 (114) On-device music model (song vectors, context, key, session steer)
+- `engine/SongVec`: skip-gram with negative sampling (word2vec), 24 dims, window 4, 5 negatives,
+  4 epochs, min count 2, vocab ≤ 25k, freq^0.75 sampling, linear LR decay; mean vector removed
+  before normalising (without it every song read 0.95+ alike); `cos`, `mean`, `nearest`,
+  `steer` (finished − 1.2 × skipped), byte codec. Pure, deterministic for a seed.
+- `engine/MusicModel`: trains on `RecoDb.seqs()` (Trainer playlists, saved in order by `learn`,
+  table `song_seq`) + your sessions ×3 (plays ≤ 30 min apart, skips left out, prefixed with their
+  context words from `play_ctx`); stores `song_vec`; cached in memory, dropped on retrain.
+  Trains after each Trainer round (force), daily with ≥ 30 new plays, and at first launch.
+  `ContextNow.tokens`: daypart (early/morning/afternoon/evening/night/late), weekday/weekend,
+  output (bt/wired/speaker); recorded per play in `QueueEngine.onPlay`.
+- `audio/KeyDetector`: chroma from 4096-point FFTs on ~11 kHz audio (C2–B6), Krumhansl–Kessler
+  major/minor correlation, refuses unclear keys; fed by `AudioFeatures` in the same 40 s pass;
+  `song_key` (−1 = listened, no clear key); songs measured before get one more listen for a key.
+  `engine/Harmony`: Camelot wheel flow (1 same, 0.85 neighbour/relative, 0.5 two steps, 0 else).
+- `QueueEngine`: model neighbours of the start song (40) and of the current song (15) join the
+  candidates; the "not suggested" gate lets through songs with cos ≥ 0.45 to the start song;
+  every candidate gets `modelRoot/modelCur/modelCtx/modelSteer` and `harmony`.
+  `QueuePicker.score`: +0.16 root, +0.08 current, +0.05 context, +0.10 steer, ±0.03 key flow.
+  All language/genre/era/devotion rules still decide what may play.
+- `RecoDb` v4: tables `song_vec`, `song_seq`, `song_key`, `play_ctx` (created on upgrade).
+  `Trainer` key `#v4` and a first round on any network while `song_seq` is empty.
+- Settings "Music model" row (count, last trained, Train now) shown in debug builds only.
+- Tests: `KeyDetectorTest` (C major, A minor from generated chords; too short = unknown),
+  `MusicModelTest` (Camelot, clustering, context learned, skip steer, storage, context words,
+  sessions), `EngineRulesTest` model scoring. App 267 / innertube 6 / spotify 2 pass. Phone:
+  trained 398 songs at first launch (sessions), 1,798 after the first playlists; Brown Rang →
+  10/10 Punjabi party/rap.
+- Performance: training is background, a few seconds, at most daily or per Trainer round; key
+  detection adds ~100 small FFTs once per new song; vectors ~2 MB in memory while queues build.
+
 ## 2026-12-04 — 9.7.0 (113) Genre-aware queues, larger training, lyric search
 - Diagnosed on the phone (temporary release-build logs): Brown Rang (Punjabi) with only Hindi chosen
   → queue switched to Hindi and dropped 34 Punjabi follow-ups; the confirmed pool ignored the queue

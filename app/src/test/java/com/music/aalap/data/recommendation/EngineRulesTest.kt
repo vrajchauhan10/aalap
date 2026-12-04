@@ -147,6 +147,18 @@ class EngineRulesTest {
         assertEquals("english", com.music.aalap.data.recommendation.engine.LanguageGuess.of("Shape of You"))
     }
 
+    @Test fun theModelLiftsTheSameKindOfSongAndKeyFlow() {
+        val base = f(v(0.6, 110.0, Feel.PARTY))
+        val state = com.music.aalap.data.recommendation.engine.PickState()
+        val session = com.music.aalap.data.recommendation.engine.Session(emptyList())
+        val targets = com.music.aalap.data.recommendation.engine.Targets()
+        val plain = QueuePicker.score(base, session, false, state, targets).final
+        assertTrue(QueuePicker.score(base.copy(modelRoot = 0.8, modelCur = 0.6), session, false, state, targets).final > plain)
+        assertTrue(QueuePicker.score(base.copy(modelSteer = -0.8), session, false, state, targets).final < plain) // you skipped its kind
+        assertTrue(QueuePicker.score(base.copy(harmony = 1.0), session, false, state, targets).final >
+            QueuePicker.score(base.copy(harmony = 0.0), session, false, state, targets).final)
+    }
+
     @Test fun clashingGenresDontFollowEachOther() {
         // A party/dance start: no acoustic, sufi or lofi after it, unless it shares a genre.
         assertTrue(QueuePicker.clashes(setOf("dance", "rap"), setOf("acoustic")))

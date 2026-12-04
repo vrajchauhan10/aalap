@@ -28,7 +28,7 @@ class RecoDb private constructor(context: Context) :
 
     companion object {
         private const val NAME = "aalap_reco.db"
-        private const val VERSION = 3
+        private const val VERSION = 4
 
         @Volatile private var instance: RecoDb? = null
         fun get(context: Context): RecoDb =
@@ -80,6 +80,13 @@ class RecoDb private constructor(context: Context) :
             """CREATE TABLE IF NOT EXISTS song_audio(
                 song_id TEXT PRIMARY KEY, bpm REAL NOT NULL, energy REAL NOT NULL,
                 loudness_db REAL NOT NULL DEFAULT 0, beat REAL NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0)""",
+            // The music model (SongVec): each song's (and context word's) point on the map, the
+            // sentences it learns from (playlists), each song's key, and where you listened.
+            """CREATE TABLE IF NOT EXISTS song_vec(id TEXT PRIMARY KEY, v BLOB NOT NULL)""",
+            """CREATE TABLE IF NOT EXISTS song_seq(id TEXT PRIMARY KEY, ids TEXT NOT NULL, at INTEGER NOT NULL)""",
+            """CREATE TABLE IF NOT EXISTS song_key(song_id TEXT PRIMARY KEY, key INTEGER NOT NULL, at INTEGER NOT NULL)""",
+            """CREATE TABLE IF NOT EXISTS play_ctx(user_id TEXT NOT NULL, played_at INTEGER NOT NULL, ctx TEXT NOT NULL,
+                PRIMARY KEY(user_id, played_at))""",
             """CREATE TABLE IF NOT EXISTS feedback(
                 user_id TEXT NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL, at INTEGER NOT NULL,
                 PRIMARY KEY(user_id, kind, target))""",
@@ -387,6 +394,71 @@ class RecoDb private constructor(context: Context) :
     }
 
     fun audioCount(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM song_audio", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    // ── music model ─────────────────────────────────────────────────────────
+
+    /** A song's key (0..23), or -1 when it was listened to but no key was clear. */
+    fun putKey(songId: String, key: Int) {
+        writableDatabase.insertWithOnConflict("song_key", null, ContentValues().apply {
+            put("song_id", songId); put("key", key); put("at", System.currentTimeMillis())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun hasKey(songId: String): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM song_key WHERE song_id = ? LIMIT 1", arrayOf(songId)).use { it.moveToFirst() }
+
+    /** Known keys (0..23) of [ids]. */
+    fun keys(ids: Collection<String>): Map<String, Int> {
+        if (ids.isEmpty()) return emptyMap()
+        val out = HashMap<String, Int>()
+        ids.chunked(400).forEach { chunk ->
+            readableDatabase.rawQuery("SELECT song_id, key FROM song_key WHERE key >= 0 AND song_id IN (${chunk.joinToString(",") { "?" }})", chunk.toTypedArray())
+                .use { c -> while (c.moveToNext()) out[c.getString(0)] = c.getInt(1) }
+        }
+        return out
+    }
+
+    /** One training sentence (a playlist's songs, in order), replacing the last copy of it. */
+    fun putSeq(id: String, ids: List<String>) {
+        if (ids.size < 3) return
+        writableDatabase.insertWithOnConflict("song_seq", null, ContentValues().apply {
+            put("id", id); put("ids", ids.joinToString(",")); put("at", System.currentTimeMillis())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** The newest [limit] training sentences. */
+    fun seqs(limit: Int = 4_000): List<List<String>> =
+        readableDatabase.rawQuery("SELECT ids FROM song_seq ORDER BY at DESC LIMIT $limit", null)
+            .use { c -> buildList { while (c.moveToNext()) add(c.getString(0).split(',').filter { it.isNotBlank() }) } }
+
+    fun seqCount(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM song_seq", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    /** Where (and when) a play happened: context words such as "ctx:night ctx:bt ctx:weekend". */
+    fun putPlayCtx(userId: String, playedAt: Long, ctx: String) {
+        writableDatabase.insertWithOnConflict("play_ctx", null, ContentValues().apply {
+            put("user_id", userId); put("played_at", playedAt); put("ctx", ctx)
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun playCtx(userId: String, since: Long): Map<Long, String> =
+        readableDatabase.rawQuery("SELECT played_at, ctx FROM play_ctx WHERE user_id = ? AND played_at >= ?", arrayOf(userId, since.toString()))
+            .use { c -> buildMap { while (c.moveToNext()) put(c.getLong(0), c.getString(1)) } }
+
+    /** Replaces the whole model with [vectors]. */
+    fun putVecs(vectors: Map<String, FloatArray>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.execSQL("DELETE FROM song_vec")
+            val st = db.compileStatement("INSERT INTO song_vec(id, v) VALUES(?, ?)")
+            vectors.forEach { (id, v) -> st.clearBindings(); st.bindString(1, id); st.bindBlob(2, SongVec.toBytes(v)); st.executeInsert() }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun vecs(): Map<String, FloatArray> =
+        readableDatabase.rawQuery("SELECT id, v FROM song_vec", null)
+            .use { c -> HashMap<String, FloatArray>(c.count * 2).apply { while (c.moveToNext()) put(c.getString(0), SongVec.fromBytes(c.getBlob(1))) } }
 
     // ── feedback ────────────────────────────────────────────────────────────
 
