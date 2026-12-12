@@ -40,6 +40,18 @@ class MyApplication : Application(), androidx.appfunctions.service.AppFunctionCo
         super.onCreate()
         // First, so a crash anywhere below (or later) leaves a report to share from Settings.
         CrashReport.install(this)
+        // The recommendation database: the same shared code runs on Android (this SQLite) and iPhone.
+        com.music.aalap.data.recommendation.engine.Personalizer.sources = com.music.aalap.data.recommendation.engine.AndroidTasteSources
+        com.music.aalap.data.recommendation.engine.Engine.host = com.music.aalap.data.recommendation.engine.AndroidEngineHost(this)
+        com.music.aalap.data.recommendation.PlayContextUi.install()
+        com.music.aalap.data.recommendation.engine.RecoTrace.on = BuildConfig.DEBUG
+        com.music.aalap.Kv.install { name -> com.music.aalap.data.sql.AndroidKeyValueStore(this, name) }
+        com.music.aalap.Log.sink = { level, tag, msg -> if (level == 'w') android.util.Log.w(tag, msg) else android.util.Log.d(tag, msg) }
+        com.music.aalap.data.recommendation.engine.SongBridge.onVideoId = { q, id -> com.music.aalap.di.SongPlayer.rememberVideoId(q, id) }
+        com.music.aalap.data.recommendation.engine.RecoDb.install(
+            open = { c -> com.music.aalap.data.sql.AndroidSqlDb((c as? android.content.Context) ?: this, com.music.aalap.data.recommendation.engine.RecoDb.NAME, com.music.aalap.data.recommendation.engine.RecoDb.VERSION, com.music.aalap.data.recommendation.engine.RecoDb.SCHEMA) },
+            user = { c -> com.music.aalap.data.preferences.getAalapEmail((c as? android.content.Context) ?: this) },
+        )
         instance = this
         com.music.aalap.di.Downloads.loadUnseen(this) // one small prefs read: the new-download dot
         // Each song's tempo and energy, measured as it plays, go to the recommendation engine.

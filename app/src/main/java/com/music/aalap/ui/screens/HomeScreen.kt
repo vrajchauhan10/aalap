@@ -589,7 +589,7 @@ private fun ContinueCard() {
 private fun LastWeekCard(navController: NavController) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val today = remember { java.time.LocalDate.now() }
-    val yearEnd = remember { com.music.aalap.data.preferences.WrappedStats.yearEndDue(today, 0) }
+    val yearEnd = remember { com.music.aalap.data.preferences.WrappedStats.yearEndDue(today.year, today.monthValue, today.dayOfMonth, 0) }
     val summary by androidx.compose.runtime.produceState<Triple<String, Long, String?>?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val period = when {
@@ -614,7 +614,7 @@ private fun LastWeekCard(navController: NavController) {
     }
     // The year-end story opens by itself, once a year.
     androidx.compose.runtime.LaunchedEffect(s) {
-        val due = com.music.aalap.data.preferences.WrappedStats.yearEndDue(today, com.music.aalap.data.preferences.WrappedSource.shownYear(context))
+        val due = com.music.aalap.data.preferences.WrappedStats.yearEndDue(today.year, today.monthValue, today.dayOfMonth, com.music.aalap.data.preferences.WrappedSource.shownYear(context))
         if (due != null && due == yearEnd) {
             com.music.aalap.data.preferences.WrappedSource.setShownYear(context, due)
             kotlinx.coroutines.delay(1_200) // let Home settle first

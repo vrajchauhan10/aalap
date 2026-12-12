@@ -27,3 +27,8 @@ dist/
 
 # Firebase config for Blend sync (kept off GitHub)
 app/google-services.json
+
+# Xcode (iosApp)
+xcuserdata/
+*.xcuserstate
+DerivedData/

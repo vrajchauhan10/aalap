@@ -1,0 +1,522 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A1000000000000000000B101 /* AalapWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F101 /* AalapWidget.swift */; };
+		A1000000000000000000B102 /* SharedNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F103 /* SharedNowPlaying.swift */; };
+		A1000000000000000000B103 /* SharedNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F103 /* SharedNowPlaying.swift */; };
+		A1000000000000000000B104 /* AalapWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0FE /* AalapWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1000000000000000000B001 /* AalapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F001 /* AalapApp.swift */; };
+		A1000000000000000000B002 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F002 /* WelcomeView.swift */; };
+		A1000000000000000000B003 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F003 /* Player.swift */; };
+		A1000000000000000000B004 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F004 /* Screens.swift */; };
+		A1000000000000000000B005 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F005 /* PlayerView.swift */; };
+		A1000000000000000000BA01 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000FA01 /* Assets.xcassets */; };
+		A1000000000000000000B006 /* Stores.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F006 /* Stores.swift */; };
+		A1000000000000000000B007 /* PoTokenWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F007 /* PoTokenWebView.swift */; };
+		A1000000000000000000BA02 /* po_token.html in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000FA03 /* po_token.html */; };
+		A1000000000000000000B008 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F008 /* Shortcuts.swift */; };
+		A1000000000000000000B009 /* EqTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F009 /* EqTap.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000005101 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000005001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000007002;
+			remoteInfo = AalapWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000005102 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000007002 /* AalapWidget */;
+			targetProxy = A10000000000000000005101 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000008104 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1000000000000000000B104 /* AalapWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A1000000000000000000F101 /* AalapWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AalapWidget.swift; sourceTree = "<group>"; };
+		A1000000000000000000F102 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1000000000000000000F103 /* SharedNowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedNowPlaying.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0FE /* AalapWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AalapWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000F001 /* AalapApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AalapApp.swift; sourceTree = "<group>"; };
+		A1000000000000000000F002 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		A1000000000000000000F003 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+		A1000000000000000000F004 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
+		A1000000000000000000F005 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
+		A1000000000000000000F006 /* Stores.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stores.swift; sourceTree = "<group>"; };
+		A1000000000000000000FA01 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1000000000000000000FA02 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1000000000000000000F0FF /* Aalap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aalap.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000000F007 /* PoTokenWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoTokenWebView.swift; sourceTree = "<group>"; };
+		A1000000000000000000FA03 /* po_token.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = po_token.html; sourceTree = "<group>"; };
+		A1000000000000000000F008 /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
+		A1000000000000000000F009 /* EqTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqTap.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000008102 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000008002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000009002 /* AalapWidget */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000F101 /* AalapWidget.swift */,
+				A1000000000000000000F102 /* Info.plist */,
+			);
+			path = AalapWidget;
+			sourceTree = "<group>";
+		};
+		A10000000000000000009000 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000009001 /* AalapIOS */,
+				A10000000000000000009002 /* AalapWidget */,
+				A100000000000000000090FF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000009001 /* AalapIOS */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000F001 /* AalapApp.swift */,
+				A1000000000000000000F002 /* WelcomeView.swift */,
+				A1000000000000000000F003 /* Player.swift */,
+				A1000000000000000000F004 /* Screens.swift */,
+				A1000000000000000000F005 /* PlayerView.swift */,
+				A1000000000000000000F006 /* Stores.swift */,
+				A1000000000000000000F007 /* PoTokenWebView.swift */,
+				A1000000000000000000F008 /* Shortcuts.swift */,
+				A1000000000000000000F009 /* EqTap.swift */,
+				A1000000000000000000F103 /* SharedNowPlaying.swift */,
+				A1000000000000000000FA03 /* po_token.html */,
+				A1000000000000000000FA01 /* Assets.xcassets */,
+				A1000000000000000000FA02 /* Info.plist */,
+			);
+			path = AalapIOS;
+			sourceTree = "<group>";
+		};
+		A100000000000000000090FF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000F0FF /* Aalap.app */,
+				A1000000000000000000F0FE /* AalapWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000007002 /* AalapWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000006003 /* Build configuration list for PBXNativeTarget "AalapWidget" */;
+			buildPhases = (
+				A10000000000000000008101 /* Sources */,
+				A10000000000000000008102 /* Frameworks */,
+				A10000000000000000008103 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AalapWidget;
+			productName = AalapWidget;
+			productReference = A1000000000000000000F0FE /* AalapWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A10000000000000000007001 /* Aalap */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000006002 /* Build configuration list for PBXNativeTarget "Aalap" */;
+			buildPhases = (
+				A10000000000000000008000 /* Compile Kotlin framework */,
+				A10000000000000000008001 /* Sources */,
+				A10000000000000000008002 /* Frameworks */,
+				A1000000000000000000800A /* Resources */,
+				A10000000000000000008104 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000005102 /* PBXTargetDependency */,
+			);
+			name = Aalap;
+			productName = Aalap;
+			productReference = A1000000000000000000F0FF /* Aalap.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000005001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = A10000000000000000006001 /* Build configuration list for PBXProject "Aalap" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A10000000000000000009000;
+			productRefGroup = A100000000000000000090FF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000007001 /* Aalap */,
+				A10000000000000000007002 /* AalapWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A10000000000000000008000 /* Compile Kotlin framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Kotlin framework";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Builds the shared Kotlin code (:shared, with :spotify) for the device or simulator\n# being built, and puts AalapShared.framework where FRAMEWORK_SEARCH_PATHS points.\nif [ \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" = \"YES\" ]; then exit 0; fi\nexport JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}\"\nexport ANDROID_HOME=\"${ANDROID_HOME:-$HOME/Library/Android/sdk}\"\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000008103 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000800A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000BA01 /* Assets.xcassets in Resources */,
+				A1000000000000000000BA02 /* po_token.html in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000008101 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000B101 /* AalapWidget.swift in Sources */,
+				A1000000000000000000B102 /* SharedNowPlaying.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000008001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000B001 /* AalapApp.swift in Sources */,
+				A1000000000000000000B002 /* WelcomeView.swift in Sources */,
+				A1000000000000000000B003 /* Player.swift in Sources */,
+				A1000000000000000000B004 /* Screens.swift in Sources */,
+				A1000000000000000000B005 /* PlayerView.swift in Sources */,
+				A1000000000000000000B006 /* Stores.swift in Sources */,
+				A1000000000000000000B007 /* PoTokenWebView.swift in Sources */,
+				A1000000000000000000B008 /* Shortcuts.swift in Sources */,
+				A1000000000000000000B009 /* EqTap.swift in Sources */,
+				A1000000000000000000B103 /* SharedNowPlaying.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A1000000000000000000C101 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 115;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AalapWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 9.9.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.music.aalap.ios.widget;
+				PRODUCT_NAME = AalapWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A1000000000000000000C102 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 115;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AalapWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 9.9.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.music.aalap.ios.widget;
+				PRODUCT_NAME = AalapWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A1000000000000000000C001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = WSY95XQU2D;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A1000000000000000000C002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = WSY95XQU2D;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A1000000000000000000C003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 115;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AalapIOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 9.9.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AalapShared,
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.music.aalap.ios;
+				PRODUCT_NAME = Aalap;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A1000000000000000000C004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 115;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AalapIOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 9.9.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AalapShared,
+					"-lsqlite3",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.music.aalap.ios;
+				PRODUCT_NAME = Aalap;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000006003 /* Build configuration list for PBXNativeTarget "AalapWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000C101 /* Debug */,
+				A1000000000000000000C102 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000006001 /* Build configuration list for PBXProject "Aalap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000C001 /* Debug */,
+				A1000000000000000000C002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000006002 /* Build configuration list for PBXNativeTarget "Aalap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000C003 /* Debug */,
+				A1000000000000000000C004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A10000000000000000005001 /* Project object */;
+}

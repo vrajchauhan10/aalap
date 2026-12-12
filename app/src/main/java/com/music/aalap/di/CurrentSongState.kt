@@ -7,38 +7,6 @@ import com.music.aalap.data.entity.SongsModel
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * The loop button. Tap cycles Off → loop the queue → loop this song; press and hold
- * for the "once" versions.
- */
-enum class RepeatMode(val label: String) {
-    OFF("Loop off"),
-    /** The whole queue (playlist, album…) over and over: back to the first song at the end, no recommendations. */
-    LIST("Looping the playlist"),
-    /** The queue one more time, then recommendations carry on as usual. */
-    LIST_ONCE("Playing the playlist once more"),
-    /** This song over and over. */
-    SONG("Looping this song"),
-    /** This song one more time, then the queue carries on. */
-    SONG_ONCE("Playing this song once more");
-
-    companion object {
-        /**
-         * The song at [cur] of a queue of [size] ended under [mode]: which index plays next
-         * (null = carry on into recommendations) and the mode afterwards ("once" is used up).
-         */
-        fun afterEnd(mode: RepeatMode, cur: Int, size: Int): Pair<Int?, RepeatMode> = when {
-            size == 0 -> null to mode
-            mode == SONG -> cur to SONG
-            mode == SONG_ONCE -> cur to OFF
-            cur in 0 until size - 1 -> cur + 1 to mode
-            mode == LIST -> 0 to LIST
-            mode == LIST_ONCE -> 0 to OFF
-            else -> null to mode
-        }
-    }
-}
-
 @Singleton
 class CurrentSongState @Inject constructor() {
     private val _title: MutableState<String> = mutableStateOf("")
@@ -195,22 +163,12 @@ class CurrentSongState @Inject constructor() {
         if (newShuffleState) {
             unshuffledQueue = q
             val curIdx = q.indexOfFirst { it.id == _songId.value }
-            if (curIdx >= 0) {
-                _queue.value = listOf(q[curIdx]) +
-                    q.filterIndexed { i, _ -> i != curIdx }.shuffled()
-                _songIndex.value = 0
-            } else {
-                _queue.value = q.shuffled()
-            }
+            _queue.value = ShuffleRules.turnOn(q, _songId.value)
+            if (curIdx >= 0) _songIndex.value = 0
         } else {
             val original = unshuffledQueue
             unshuffledQueue = null
-            // Restore only if we're still inside that queue (it may have been
-            // replaced by another list while shuffled). Keep tracks appended in
-            // the meantime (queue edits, autoplay radio).
-            if (original != null && original.any { it.id == _songId.value }) {
-                val appended = q.filter { s -> original.none { it.id == s.id } }
-                val restored = original + appended
+            ShuffleRules.turnOff(q, original, _songId.value)?.let { restored ->
                 _queue.value = restored
                 val idx = restored.indexOfFirst { it.id == _songId.value }
                 if (idx >= 0) _songIndex.value = idx

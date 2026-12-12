@@ -31,7 +31,11 @@ object AppUpdate {
     private const val PREF = "app_update"
 
     /** [apiUrl]: the same file through GitHub's API, used when the normal link fails. */
-    data class Release(val version: String, val apkUrl: String, val pageUrl: String, val apiUrl: String = "")
+    data class Release(
+        val version: String, val apkUrl: String, val pageUrl: String, val apiUrl: String = "",
+        /** What this release brings, one short line each (see [highlights]). */
+        val notes: List<String> = emptyList(),
+    )
 
     sealed interface State {
         data object Checking : State
@@ -96,8 +100,30 @@ object AppUpdate {
         val apk = asset.optString("browser_download_url").takeIf { isTrusted(it) } ?: return null
         val api = asset.optString("url").takeIf { isTrustedApi(it) }.orEmpty()
         val page = o.optString("html_url").takeIf { isTrusted(it) } ?: "https://github.com/$REPO/releases/latest"
-        Release(version, apk, page, api)
+        Release(version, apk, page, api, highlights(o.optString("body")))
     }.getOrNull()
+
+    /**
+     * The release notes (its CHANGELOG section) as short plain lines for the update offer: each
+     * bullet's bold headline, or its first sentence when it has none; at most 6. The install
+     * advice below the "---" line is left out.
+     */
+    fun highlights(body: String): List<String> {
+        val bullets = mutableListOf<StringBuilder>()
+        var open = false // the next indented line still belongs to the last bullet
+        for (line in body.lines()) {
+            if (line.trim() == "---") break
+            if (line.startsWith("- ") || line.startsWith("* ")) { bullets += StringBuilder(line.drop(2).trim()); open = true }
+            else if (open && line.startsWith(" ") && line.isNotBlank()) bullets.last().append(' ').append(line.trim())
+            else open = false
+        }
+        return bullets.map { b ->
+            val text = b.toString()
+            val headline = Regex("^\\*\\*(.+?)\\*\\*").find(text)?.groupValues?.get(1)
+            val short = headline ?: text.indexOf(". ").let { if (it > 0) text.take(it) else text }
+            short.replace(Regex("\\[([^\\]]*)]\\([^)]*\\)"), "$1").replace("**", "").replace("`", "").trim().trimEnd('.')
+        }.filter { it.isNotEmpty() }.take(6)
+    }
 
     /**
      * Whether to remind about [version] now: the first time it's seen, then again every

@@ -1,6 +1,9 @@
 package com.music.aalap.ui.components
 
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
@@ -32,11 +35,19 @@ fun UpdateDialog(release: AppUpdate.Release, onDismiss: () -> Unit) {
         containerColor = com.music.aalap.ui.theme.Surface,
         title = { Text("Aalap ${release.version} is available", color = com.music.aalap.ui.theme.TextPrimary) },
         text = {
-            Text(
-                "You have ${AppUpdate.current()}. Update now? Your library, likes and settings stay.\n\n" +
-                    "If Google Play Protect asks to scan Aalap, tap \"Scan app\", then \"Install\".",
-                color = com.music.aalap.ui.theme.TextMuted,
-            )
+            // Scrolls, so a long list never pushes the advice off a small screen.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (release.notes.isNotEmpty()) {
+                    Text("What's new", color = com.music.aalap.ui.theme.TextPrimary, fontWeight = FontWeight.Bold)
+                    release.notes.forEach { Text("• $it", color = com.music.aalap.ui.theme.TextPrimary, modifier = Modifier.padding(top = 4.dp)) }
+                }
+                Text(
+                    "You have ${AppUpdate.current()}. Update now? Your library, likes and settings stay.\n\n" +
+                        "If Google Play Protect asks to scan Aalap, tap \"Scan app\", then \"Install\".",
+                    color = com.music.aalap.ui.theme.TextMuted,
+                    modifier = Modifier.padding(top = if (release.notes.isEmpty()) 0.dp else 12.dp),
+                )
+            }
         },
         confirmButton = {
             TextButton(onClick = {
@@ -112,10 +123,14 @@ fun UpdateBanner(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Mo
                         is AppUpdate.Install.Downloading -> "Downloading… ${i.percent}%"
                         AppUpdate.Install.Verifying -> "Checking it's a genuine Aalap…"
                         is AppUpdate.Install.Failed -> i.why
-                        else -> "New features and fixes. Tap to update."
+                        else -> if (release.notes.isEmpty()) "New features and fixes. Tap to update." else "What's new (tap to update):"
                     },
                     color = on.copy(alpha = 0.8f), fontSize = 12.sp,
                 )
+                // What the update brings, written on the front; gone while it downloads.
+                if (i == null) release.notes.take(3).forEach {
+                    Text("• $it", color = on, fontSize = 12.sp, modifier = androidx.compose.ui.Modifier.padding(top = 2.dp))
+                }
             }
             Text(
                 if (i is AppUpdate.Install.Downloading) "${i.percent}%" else if (busy) "…" else "Update",

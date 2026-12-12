@@ -4,6 +4,19 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.9.0 — 4 Dec 2026 (build 115)
+- iOS: home-screen "Now playing" widget, and an equalizer with bass boost (Settings → Sound).
+- iOS: **Aalap now has an iPhone app.** Same Spotify login, Home, Library, search, lyrics, downloads and
+  playback, installed and updated for free through SideStore. It picks next songs the same way as
+  Android, falls back to Gaana for songs JioSaavn lacks, remembers your queue when you close it, has
+  offline mode, the AirPlay/Bluetooth picker, "once" repeat modes (hold the repeat button) and
+  backups you can move between iPhone and Android. Home has "Made for you" mixes and a Wrapped
+  page, any song can start a radio, Aalap learns your languages' moods weekly, themes match
+  Android's, you can rename, reorder and remove songs in your playlists, and Siri can pause and skip.
+  Songs only on YouTube are still to come.
+- **See what's in an update before you take it.** When a newer Aalap is out, Home and the
+  update popup list what's new in it.
+
 ## 9.8.0 — 4 Dec 2026 (build 114)
 - **Aalap now has its own music model, learned on your phone.** It learns which songs belong
   together from thousands of playlists and from your own listening, so next songs are the same

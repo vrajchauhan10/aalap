@@ -13,7 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Random
+import kotlin.random.Random
 
 /**
  * The user plays "Daru Badnam". Each source says what people play next; fusion must

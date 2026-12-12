@@ -24,8 +24,8 @@ android {
         targetSdk = 34
         // Must exceed every published build (1.6 shipped as versionCode 16).
         // 2.0.0 is the first Aalap release.
-        versionCode = 114
-        versionName = "9.8.0"
+        versionCode = 115
+        versionName = "9.9.0"
         // Optional Last.fm key for the similar-tracks source (empty = source off).
         // Blend sync (Firebase, free plan): read from app/google-services.json when it's there;
         // without it Blends still work, on each phone on its own.
@@ -120,6 +120,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     // Spotify metadata + YouTube streaming, ported from Meld (replaces Firebase data layer)
     implementation(project(":spotify"))
+    implementation(project(":shared"))
     implementation(project(":innertube"))
     // Real org.json for unit tests (Android's is a stub off the device).
     testImplementation("org.json:json:20240303")

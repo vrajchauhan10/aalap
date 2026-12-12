@@ -18,4 +18,4 @@ rootProject.name = "aalap"
 include(":app")
 include(":spotify")
 include(":innertube")
- 
+ include(":shared")

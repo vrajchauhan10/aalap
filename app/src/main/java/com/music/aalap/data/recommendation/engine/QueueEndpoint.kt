@@ -204,8 +204,7 @@ object QueueEndpoint {
             }
             if (p["audio"] != null) {
                 val db = RecoDb.get(c)
-                val rows = db.readableDatabase.rawQuery("SELECT a.song_id, s.title, s.artist, a.bpm, a.energy, a.loudness_db FROM song_audio a LEFT JOIN songs s ON s.canonical_id = a.song_id ORDER BY a.at DESC LIMIT 20", null)
-                    .use { cur -> JSONArray().apply { while (cur.moveToNext()) put("${cur.getString(1)} — ${cur.getString(2)}: " + "%.0f bpm, energy %.2f, %.1f dB".format(cur.getDouble(3), cur.getDouble(4), cur.getDouble(5))) } }
+                val rows = JSONArray().apply { db.recentAudio().forEach { r -> put("${r[0]} — ${r[1]}: " + "%.0f bpm, energy %.2f, %.1f dB".format(r[2], r[3], r[4])) } }
                 out.put("measured", rows).put("count", db.audioCount())
             }
             if (p["blend"] != null) {
@@ -262,7 +261,7 @@ object QueueEndpoint {
             // Debug: the feel, energy and language the engine sees for canonical ids (comma-separated).
             val ids = URLDecoder.decode(target.substringAfter("ids="), "UTF-8").split(",").filter { it.isNotBlank() }
             QueueEngine.ensureImported(context)
-            VibeStore.learnInBackground(context)
+            VibeLearner.learnInBackground(context)
             val songs = RecoDb.get(context).songs(ids)
             val vibes = VibeStore.vibes(context, songs.values)
             val out = JSONObject()
@@ -285,7 +284,7 @@ object QueueEndpoint {
             // Debug: build the mood stations and charts now (labels songs' feels and trending).
             val c = context.applicationContext
             c.getSharedPreferences("vibe_store", Context.MODE_PRIVATE).edit().clear().apply()
-            VibeStore.learnInBackground(c)
+            VibeLearner.learnInBackground(c)
             val bytes = "{\"started\": true, \"mood_tagged\": ${RecoDb.get(c).tagCount("mood")}, \"chart_tagged\": ${RecoDb.get(c).tagCount("chart")}}".toByteArray()
             socket.getOutputStream().apply {
                 write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())

@@ -1,8 +1,8 @@
 # Aalap — project guide for Claude
 
 Android music player (Kotlin, Jetpack Compose, Media3/ExoPlayer). App id `com.music.aalap`,
-current version in `app/build.gradle.kts` (`versionName`/`versionCode`). **Android only** —
-no iOS port. Metadata comes from Spotify (web API via the user's `sp_dc` cookie); audio is
+current version in `app/build.gradle.kts` (`versionName`/`versionCode`). Android today; an
+**iOS port is in progress** via Kotlin Multiplatform, in phases (see `docs/IOS_PORT.md`). Metadata comes from Spotify (web API via the user's `sp_dc` cookie); audio is
 resolved per song from JioSaavn → YouTube (InnerTube) → Gaana, plus optional lossless
 (SpotiFLAC/Tidal, Soulseek). Single-user per install; no backend of its own (optional
 Firebase Firestore over REST for Blend sync).
@@ -23,7 +23,8 @@ Detailed docs (read only what the task needs):
 |---|---|
 | `app` | Everything user-facing: UI, player, sources, recommendations, storage |
 | `innertube` | Trimmed Metrolist YouTube Music client (Ktor, NewPipeExtractor, Rhino) |
-| `spotify` | Pure-JVM Spotify web/GraphQL client, TOTP auth, SpotiFLAC, Canvas |
+| `shared` | Kotlin Multiplatform (jvm + iOS) plain-Kotlin app logic moved out of `app`, same packages: entity models, `SongMatcher`/`SongVersion`, `Vibe`/`Fusion`/`Harmony`/`TasteProfile`/`MixClean`, `KeyDetector`/`AudioFeatures`/`BiquadFilter`, `QueueNav`, `PlaybackSync`, `SearchRank`, `LyricMatch`. Tests in `shared/src/commonTest` (kotlin.test) |
+| `spotify` | Kotlin Multiplatform (jvm + iOS) Spotify web/GraphQL client, TOTP auth, Canvas; SpotiFLAC is jvm-only. Platform bits in `Platform.kt` (expect/actual) |
 
 Package `com.metrolist.music.utils` inside `app` is ported YouTube stream decoding
 (cipher WebView, PoToken WebView, SABR n-transform) — treat as vendored.
@@ -33,7 +34,10 @@ Package `com.metrolist.music.utils` inside `app` is ported YouTube stream decodi
 create `local.properties` with `sdk.dir=`) or Gradle fails with "SDK location not found".
 ```
 ./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest :innertube:testDebugUnitTest :spotify:test
+./gradlew :app:testDebugUnitTest :innertube:testDebugUnitTest :spotify:jvmTest :shared:jvmTest
+./gradlew :spotify:compileKotlinIosArm64 :shared:compileTestKotlinIosSimulatorArm64   # iOS compile check
+./gradlew :shared:macosArm64Test :spotify:macosArm64Test   # same Kotlin/Native runtime as iPhone, no simulator
+# iOS app: iosApp/Aalap.xcodeproj (SwiftUI; its build phase runs :shared:embedAndSignAppleFrameworkForXcode)
 scripts/release.sh [--install]   # release: tests, signer/version/changelog checks, dist/, adb install -r
 ./gradlew :app:assembleDebug     # com.music.aalap.debug: installs beside the real app (fresh-install tests)
 ```
@@ -57,6 +61,10 @@ SharedPreferences (many small files, JSON strings) + one SQLite DB (`RecoDb`,
 `aalap_reco.db`) for the recommendation engine + Media3 `SimpleCache` (256 MB) for audio.
 
 ## Conventions
+- Code in `shared`/`spotify` `commonMain` must stay plain Kotlin (no `java.*`, `Math.`,
+  `String.format`, `@Synchronized`); put phone-specific bits behind `Platform.kt` expect/actual.
+  A JVM-only compile won't catch these — run `macosArm64Test` too. iOS regex lacks `\p{N}`
+  (use `\p{Nd}\p{Nl}\p{No}`) and script classes like `\p{IsLatin}`; it throws when the pattern is built.
 - Each shipped change bumps the minor version and `versionCode` +1, with a plain-English
   entry at the top of `CHANGELOG.md` (newest first). Don't bump unless asked to release.
 - Comments explain *why*, in plain non-technical English, often with the measured effect.
@@ -79,6 +87,23 @@ on every song, on every frame, or forever? Specifically:
 - Don't start WebViews (cipher/PoToken/Spotify) unless the path truly needs them.
 - Measure on a device with a **release** build (`adb shell top`, `dumpsys batterystats`,
   `dumpsys meminfo com.music.aalap`) before claiming an improvement.
+
+## Working rule: every change ships on Android AND iOS
+The app exists on both phones and must stay the same. For any feature, fix or setting:
+1. **Logic goes in `shared/` (or `spotify/`)**, never only in `app/`. Anything a screen needs —
+   data, rules, scoring, parsing, state — is written once in Kotlin `commonMain`. `app/` and
+   `iosApp/` only draw screens and call the platform (ExoPlayer / AVPlayer, notifications,
+   storage glue). If the logic you need is still in `app/` (see `docs/PARITY.md`), move it
+   to `shared/` as part of the change.
+2. **Do both UIs in the same change**: Compose in `app/`, SwiftUI in `iosApp/AalapIOS/`.
+   If iOS can't do it, build the closest iOS alternative and record it in `docs/PARITY.md`
+   (🔁 alternative / ❌ not allowed, with the reason). Don't leave iOS silently behind.
+3. Update the feature's row in `docs/PARITY.md`, and give the `CHANGELOG.md` entry an
+   `- iOS:` line (or `- Android only: <why>`). `scripts/parity-check.sh` enforces this.
+4. Tests for shared logic go in `shared/src/commonTest` (kotlin.test) so they run on JVM,
+   Apple native and the iOS simulator.
+5. Ship with `scripts/release-all.sh` (Android APK + iPhone IPA + SideStore source, tests on
+   all runtimes). Don't ship one platform alone.
 
 ## Working on changes
 1. Read this file, then `docs/PROJECT_MAP.md` for the area; open only relevant sources.

@@ -68,4 +68,15 @@ class AppUpdateTest {
         org.junit.Assert.assertFalse(com.music.aalap.AppUpdate.isTrustedApi("https://api.github.com/repos/someone/aalap/releases/assets/1"))
         org.junit.Assert.assertFalse(com.music.aalap.AppUpdate.isTrustedApi("http://api.github.com/repos/vrajchauhan10/aalap/releases/assets/1"))
     }
+
+    @org.junit.Test
+    fun highlightsAreShortLinesFromTheNotes() {
+        val body = "- **It follows your skips.** Skip a couple of songs\r\n  and the queue moves.\r\n" +
+            "- The same bhajan no longer plays twice. More detail.\r\n\r\n---\r\n- not a change"
+        org.junit.Assert.assertEquals(
+            listOf("It follows your skips", "The same bhajan no longer plays twice"),
+            AppUpdate.highlights(body),
+        )
+        org.junit.Assert.assertTrue(AppUpdate.highlights("").isEmpty())
+    }
 }

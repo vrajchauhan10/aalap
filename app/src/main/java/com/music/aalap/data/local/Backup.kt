@@ -25,7 +25,7 @@ object Backup {
             .put("made_at", System.currentTimeMillis())
             .put("app_version", version)
             .put("prefs", UserVault.dump(c, FILES))
-            .put("db", com.music.aalap.data.recommendation.engine.RecoDb.get(c).exportRows())
+            .put("db", JSONObject(com.music.aalap.data.recommendation.engine.RecoDb.get(c).exportJson()))
         c.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter().use { it.write(json.toString()) }
     }
 
@@ -49,7 +49,7 @@ object Backup {
         UserVault.load(c, json.getJSONObject("prefs"), FILES)
         json.optJSONObject("db")?.let { rows ->
             val db = com.music.aalap.data.recommendation.engine.RecoDb.get(c)
-            db.importRows(rows)
+            db.importJson(rows.toString())
             // Restored under another email (a new phone, a different sign-in): the
             // backup's listening becomes this account's, so its taste isn't left behind.
             val from = rows.optJSONArray("user_taste")?.optJSONObject(0)?.optString("user_id").orEmpty()

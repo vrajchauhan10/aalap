@@ -4,6 +4,121 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## iOS port, phase 3a — shared storage and recommendation core
+- `shared`: `SqlDb` (exec/query/transaction, one lock) with `AppleSqlDb` (system sqlite3 via cinterop, `-lsqlite3` added to the Xcode target) and, in `app`, `AndroidSqlDb` over the same `aalap_reco.db` file/schema (no data migration).
+- `RecoDb` moved to `shared`; `RecoDb.install(open, user)` is called from `MyApplication.onCreate`, so existing `RecoDb.get(context)` callers are unchanged. Backup uses `exportJson()/importJson()`.
+- `QueuePicker`, `Diversifier`, `EngineGenres` moved to `shared` (`kotlin.random.Random`; seeded sequences differ from `java.util.Random`, tests re-verified).
+- Tests: `RecoDbAppleTest` (appleTest, real sqlite3) + existing suites: app 212, shared 70 on macOS native and the iOS simulator.
+- Also moved to `shared`: `RecoPrefs`, `VibeStore` (background chart/mood learning stays in app as `VibeLearner`), `SongBridge` (+ `PlayQuery`), `Personalizer`, `Feedback`, `LanguageFilter`, `Pace`. New shared basics: `Lock`, `Log`, `LruMap`, `KeyValueStore`/`Kv` (SharedPreferences / UserDefaults), `localUtcOffsetMs`.
+- Platform inputs go through installable hooks set in `MyApplication.onCreate` (Android) / `installAppleDefaults()` (iOS): `RecoDb.install`, `Kv.install`, `Personalizer.sources` (`TasteSources`), `SongBridge.onVideoId`, `Log.sink`. Shared code takes `context: Any?` so existing Android call sites compile unchanged.
+- iOS: `AalapCore.recordPlay` logs each started song into the learning DB (`Player.load`).
+- Phase 3b: `QueueEngine`, `Labeler`, `SongVec`, `MusicModel`, `PlayContext`, `RecoTrace` moved to `shared`. App-specific inputs go through `EngineHost` (`Engine.host`): Android = `AndroidEngineHost` (YouTube Music / Spotify / JioSaavn / Last.fm sources, downloads, likes, audio output, Trainer, VibeLearner); iOS = `AalapEngineHost` (Spotify source). `PlayContext.steerState` Compose state became `PlayContextUi` (Android mirror via `onSteerChanged`). `String.fmt` replaces Java `format` in shared debug text. `SongVec` uses `kotlin.random` (retrained vectors differ from old ones; stored vectors still load).
+- iOS: `AalapCore.smartNext` / `recordPlay` call the engine; `Player.extendWithRadio` uses it (falls back to the plain radio). Verified live on macOS native: Spotify seed → 8 ranked songs, then 5 more after simulated listening.
+- Phase 3c: `SaavnResolver.findSong/radio` + `JioSaavnNextSource` (iOS second source); `AalapTaste` facade (languages, discovery, pace, feedback) with SwiftUI `RecommendationSettingsView`, first-run language picker, track-menu feedback.
+- Phase 4: shared `PlayerQueue` (+`ShuffleRules`, `RepeatMode`, `SmartShuffle.order`) with 13 tests; iOS `Player` uses it through `AalapQueue` (5 repeat modes, shuffle restore, History/Back, play-next dedupe). Android `CurrentSongState` uses `ShuffleRules` and shared `RepeatMode`; its state holder stays (ExoPlayer coupling).
+- Phase 5: shared `PoTokenMinter` + `YouTubeStream` (search, IOS-client links, length check) and iOS `PoTokenWebView`; mints tokens in the simulator but YouTube still returns 403 after 1 MiB, so `YouTubeStream.enabled = false`. Findings in `docs/IOS_PORT.md`.
+- Phase 6: shared `GaanaSource` (+`aesCbcDecrypt` expect/actual), `AalapBackup`; iOS resume-after-close, once-repeat menu, output picker, offline mode, backup UI. Android untouched.
+- Phase 7: shared `AalapMixes`, `TrainerRules` (+`PlaylistSource`; Android `Trainer` now delegates), `AalapTrainer`, `AalapWrapped` (+`WrappedStats` moved; Android keeps a `LocalDate` extension), playlist edit calls. iOS: Made for you row, Start radio, weekly learning on app open, Wrapped screen, theme, playlist rename/remove/reorder, Siri App Intents.
+- Not yet run on an Android phone: `AndroidSqlDb`, `AndroidKeyValueStore` (compiles; logic mirrors the old direct SQLite calls). Check Backup restore and a play/skip on a device before releasing.
+
+## 2026-12-11 — iOS port, phase 2c: Android features on iOS + free update channel (unreleased)
+- `AalapCore`: likes (`isLiked`/`setLiked`, liked ids cached from Liked Songs), `editablePlaylists`,
+  `addToPlaylist`, `createPlaylist`, `lyrics` (Spotify then LRCLIB, `AalapExtras.Lrclib`),
+  `artist` (artistOverview), `songVideo` (Canvas), `checkForUpdate` (GitHub latest release,
+  `Aalap-<v>.ipa`, HTTPS links into this repo only), `maxKbps`, Library adds saved albums and
+  followed artists; `AalapTrack.artistId`.
+- iOS: Stores.swift (Settings, History ≤ 200, Downloads in Application Support excluded from
+  backup, Toaster, Updater → `sidestore://install`), Player (repeat off/all/one, shuffle,
+  speed via `defaultRate`, sleep timer incl. end of song, queue reorder/remove, likes,
+  offline playback from downloads), PlayerView (lyrics pane, queue pane, Canvas loop only
+  while the player is open, menu), ArtistView, AddToPlaylistSheet, SettingsView, long-press
+  song menu, Library filters + Downloads + Recently played, Home "Recently played".
+- `scripts/ios-release.sh`: tests, unsigned Release build, `dist/Aalap-<v>.ipa` + `sidestore.json`.
+  iOS version = Android versionName/versionCode (9.9.0 / 115).
+- Tests: `ExtrasTest` (LRC parse, title clean, version compare). Live (macosArm64): LRCLIB synced
+  lyrics 46 lines, artist overview, update check. `:app:assembleDebug :app:testDebugUnitTest` OK.
+- Built for device (`BUILD SUCCEEDED`), IPA 3 MB. Not installed: the iPhone disconnected.
+- YouTube fallback not done (see docs/IOS_PORT.md: needs PO token on iOS).
+
+## 2026-12-11 — iOS port, phase 2b: first usable iOS app (unreleased)
+- `shared/core/AalapCore`: Swift-facing facade (plain `AalapTrack`/`AalapCollection`/`AalapSection`
+  types, never throws): sp_dc → token (anonymous fallback), home, library, open collection
+  (liked ≤ 500, playlist ≤ 1000), search, upNext (Spotify track radio), stream.
+- `shared/core/SaavnResolver`: Android `JioSaavnSource.resolve` rules on Ktor + kotlinx JSON;
+  `desEcbDecrypt` actual = javax.crypto / CommonCrypto `CCCrypt`; HTML entity unescape.
+  Android keeps its own `JioSaavnSource` for now.
+- `iosApp`: SwiftUI tabs (Home/Search/Library), collection pages (play/shuffle, swipe to
+  play next/queue), mini + full player with queue, `Player` (AVPlayer, next-song link
+  prefetch, radio when the queue ends, skip after unavailable songs, Back restarts > 3 s,
+  1 Hz ticker only while on screen), MPRemoteCommandCenter + now-playing artwork,
+  interruption resume, `UIBackgroundModes=audio`, AppIcon from the Android launcher vector.
+- Tests: `SaavnResolverTest` (DES vector from javax.crypto, entities, similarity). Live probe
+  (not kept): search 20 tracks, "Tum Hi Ho" → 320 kbps JioSaavn link, 217-song playlist,
+  radio — on JVM and macosArm64. app 212, shared jvm 61 / native 60, spotify 4: 0 failures.
+- iPhone 11: installs, launches, stays running. Not verified by me: the screens themselves
+  (no screenshot access), login, playback audio, lock screen.
+
+## 2026-12-11 — iOS port, phase 2a: first iOS app, verified on an iPhone (unreleased)
+- `iosApp/Aalap.xcodeproj` (SwiftUI, iOS 16+, bundle `com.music.aalap.ios`, free team
+  WSY95XQU2D): `SelfCheckView` shows `SelfCheck.offline()` + `online()` (shared/commonMain).
+- iPhone 11, iOS 26.2.1, debug build over USB: first run 3/6 failed — `SongMatcher`/`SongVersion`
+  failed to initialise: Kotlin/Native regex rejects `\p{N}` and `\p{IsLatin}`. Fixed:
+  `\p{N}` → `\p{Nd}\p{Nl}\p{No}` (same set) in 7 patterns; `PodcastMatch.queries` uses
+  `isLatinLetter` (ranges from JDK 17's \p{IsLatin}; `LatinLetterTest` compares all BMP letters).
+  Second run: 6/6 pass, including a live signed-out Spotify token over NSURLSession + CommonCrypto.
+- `shared`/`spotify`: `iosMain` → `appleMain`, added `macosArm64()` so the native tests run on the
+  Mac: shared 57/57, spotify 4/4. JVM: shared 58/58, spotify 4/4, app 212/212, innertube 6/6;
+  `:app:assembleDebug` OK.
+- Not verified: iOS simulator (runtime still downloading), Android device run, release builds.
+
+## 2026-12-11 — iOS port, phase 1b: new `shared` KMP module (unreleased)
+- New module `shared` (jvm + iosArm64 + iosSimulatorArm64, static framework `AalapShared`
+  exporting `spotify`); `app` depends on it. 37 plain-Kotlin files moved from `app` with their
+  packages unchanged (entity models, `SongMatcher`, `SongVersion`, `Vibe`, `Fusion`, `Harmony`,
+  `TasteProfile`, `MixClean`, `SkipMemory`, `LanguageGuess`, engine `Models`, `GymFit`,
+  `BlendScore`, `KeyDetector`, `AudioFeatures`, `BiquadFilter`, `QueueNav`, `PlaybackSync`,
+  `PodcastMatch`, `SearchRank`, `Covers`, `LyricMatch`, `Response`, `VoiceAsk`, `VoiceUi`,
+  `SoulseekModels`, `NextSongSource`).
+- `shared/Platform.kt`: `normalizeNfd` (java.text.Normalizer / NSString), `StringCache`
+  (ConcurrentHashMap / NSLock map) for `SongMatcher`. `Format.kt` `fixed()` replaces
+  `"%.Nf".format` in `Vibe.toString` (debug text only). `Math.round` → `floor(x + 0.5)`
+  (identical), `Math.pow` → `pow`, `@Volatile` → `kotlin.concurrent.Volatile`.
+- `Pace.closeness`: locals for `bpm` (no smart cast on another module's properties).
+- Ktor iOS pin moved to the root build and applied to `spotify` and `shared`.
+- Tests: 12 test classes moved to `shared/src/commonTest` and converted JUnit → kotlin.test
+  (message/tolerance argument order fixed). `:app:assembleDebug :app:testDebugUnitTest
+  :innertube:testDebugUnitTest :spotify:jvmTest :shared:jvmTest` → BUILD SUCCESSFUL: app 212 +
+  shared 56 (= the previous 268), innertube 6, spotify 4, 0 failures.
+  `:shared:compileTestKotlinIosSimulatorArm64` OK. Not run on iOS yet (Xcode not installed).
+- Performance: no change expected on Android (same JVM implementations); not measured on device.
+
+## 2026-12-11 — iOS port, phase 1: `spotify` becomes Kotlin Multiplatform (unreleased)
+- `spotify` module: `kotlin("jvm")` → `kotlin("multiplatform")` with `jvm()`, `iosArm64()`,
+  `iosSimulatorArm64()` and a static `AalapSpotify` framework for the future iOS app.
+- `src/main` → `src/commonMain` (Spotify, SpotifyAuth, SpotifyCanvas, SpotifyHashProvider, models);
+  `SpotiFlac` → `src/jvmMain` (files, OkHttp, MessageDigest; lossless is a later phase).
+- New `Platform.kt` expect/actual: clock, time zone, HMAC-SHA1, HTTP client, plain GET.
+  Android actuals are the same code as before (OkHttp with the same timeouts, HttpURLConnection
+  for the token call, javax.crypto). iOS: Ktor Darwin (NSURLSession), CommonCrypto `CCHmac`.
+- `SpotifyHashProvider`: `ConcurrentHashMap` → copy-on-write `AtomicReference<Map>` (lock-free
+  reads; writes only on a hash refresh). `SpotifyCanvas`: own byte buffer instead of
+  `ByteArrayOutputStream`.
+- Ktor 3.4's iOS klibs need a newer Kotlin than 2.2.0, so non-jvm configurations of `spotify`
+  resolve Ktor 3.3.3; Android keeps 3.4.2. Remove when Kotlin is upgraded.
+- Tests: `SpotifyAuthTotpTest` moved to commonTest (kotlin.test); new `PlatformCryptoTest`
+  (RFC 2202 HMAC vectors, hash-provider update). `:app:assembleDebug :app:testDebugUnitTest
+  :innertube:testDebugUnitTest :spotify:jvmTest` → BUILD SUCCESSFUL (app 268, innertube 6,
+  spotify 4, 0 failures). `:spotify:compileKotlinIosArm64/IosSimulatorArm64` → OK.
+- Not verified: iOS tests and framework linking (Xcode not installed), any device run (none attached).
+- Performance: none expected on Android (same engines and timeouts); not measured on device.
+
+## 2026-12-04 — 9.9.0 (115) "What's new" in the update offer
+- `AppUpdate.Release.notes` / `highlights()`: the GitHub release body (CHANGELOG section) as up to
+  6 short lines; shown in `UpdateDialog` and (first 3) on `UpdateBanner` (Home, Library).
+- No new requests or work: read from the already remembered `releases/latest` answer.
+- Test: `AppUpdateTest.highlightsAreShortLinesFromTheNotes`. Not published to GitHub.
+- Limitation: older installs (≤ 9.8.0) don't show the list; it appears for updates offered to 9.9.0+.
+
 ## 2026-12-04 — 9.8.0 (114) On-device music model (song vectors, context, key, session steer)
 - `engine/SongVec`: skip-gram with negative sampling (word2vec), 24 dims, window 4, 5 negatives,
   4 epochs, min count 2, vocab ≤ 25k, freq^0.75 sampling, linear LR decay; mean vector removed
@@ -991,3 +1106,7 @@ performance implications · known limitations.
   ExoPlayer 1.5.1 dynamic scheduling, AAC from YouTube (offload-friendly), mini player 1 Hz.
 - **6.5.0:** Your Mix infinite loop fixed, lifecycle-gated tickers, background audio
   offload, hidden Spotify WebView only when enabled, source order JioSaavn → YouTube → Gaana.
+
+## iOS phase 8 — widget and equalizer
+- `iosApp/AalapWidget` WidgetKit extension (embedded, bundle `com.music.aalap.ios.widget`); data via App Group UserDefaults (`SharedNowPlaying`, id from `ALTAppGroups`), reload only on song/play-pause change.
+- Shared `AalapEq` (biquad peaking + low shelf), `AalapSound`, `EqPresets` moved from `app` to `shared`; Swift `EqTap` (MTAudioProcessingTap) attached only when Sound settings are non-flat.

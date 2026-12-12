@@ -51,7 +51,7 @@ name. Line counts are approximate (as of 7.0.0) to flag the big files.
 | `data/api/Api.kt` (870) | Spotify → app models (`SongsModel`, `AlbumsModel`, …). All public calls return `Flow<Response<T>>`. Process cache `Api.HomeCache` (home/albums/artists/library), `CanvasCache`. `fetchAllPages`. |
 | `data/api/Response.kt` | `Response.Loading/Success/Error`. |
 | `ui/repository/AppRepository.kt` | Thin Hilt wrapper over `Api` + `Recommender`. |
-| `spotify/` module `Spotify.kt` (2.1k) | REST + GraphQL (persisted-query hashes `SpotifyHashProvider`), `SpotifyAuth` (TOTP token), `SpotifyCanvas`, `SpotiFlac`. |
+| `spotify/` module `Spotify.kt` (2.1k) | REST + GraphQL (persisted-query hashes `SpotifyHashProvider`), `SpotifyAuth` (TOTP token), `SpotifyCanvas`, `SpotiFlac`. KMP: shared code in `src/commonMain`, `SpotiFlac` + Android actuals in `src/jvmMain`, iOS actuals in `src/iosMain`. |
 | `data/api/SpotifySession.kt`, `SpotifyTokenProvider.kt`, `SpotifySync.kt`, `SpotifyTaste.kt` | `sp_dc` cookie, token minting, library sync, top-artist taste. |
 | `data/api/YouTubeLibrary.kt` | YT Music likes/subscriptions/history → unified library (hourly). |
 | `data/api/LibrarySyncWorker.kt` | WorkManager periodic (1 h, network required). |

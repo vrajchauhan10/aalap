@@ -184,12 +184,8 @@ object SongPlayer {
      * search. This prevents same-title/same-artist tracks from reusing each
      * other's resolved stream.
      */
-    fun buildSpotifyPlayQuery(spotifyTrackId: String, title: String, artist: String): String {
-        val searchText = listOf(cleanSpotifySearchTitle(title), artist)
-            .filter { it.isNotBlank() }
-            .joinToString(" ")
-        return if (spotifyTrackId.isBlank()) searchText else "$SPOTIFY_TRACK_PREFIX$spotifyTrackId|$searchText"
-    }
+    fun buildSpotifyPlayQuery(spotifyTrackId: String, title: String, artist: String): String =
+        com.music.aalap.PlayQuery.build(spotifyTrackId, title, artist)
 
     private val featSearchPattern = Regex("""\s*[\(\[]\s*(feat|ft)\..*?[\)\]]""", RegexOption.IGNORE_CASE)
 

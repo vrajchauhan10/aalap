@@ -14,7 +14,7 @@ import com.music.aalap.data.recommendation.engine.SongBridge
 import com.music.aalap.data.recommendation.engine.SongMatcher
 import com.music.aalap.data.recommendation.engine.Vibe
 import com.music.aalap.data.recommendation.engine.VibeStore
-import java.util.Random
+import kotlin.random.Random
 
 /**
  * Aalap Radio: stations made from the listener's taste.

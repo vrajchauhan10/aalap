@@ -1822,7 +1822,7 @@ private fun PlayerQuickActions(
  */
 @Composable
 private fun SteerRow(playerViewModel: PlayerViewModel, context: Context) {
-    val current by com.music.aalap.data.recommendation.PlayContext.steerState
+    val current by com.music.aalap.data.recommendation.PlayContextUi.steerState
     val options = listOf(
         com.music.aalap.data.recommendation.engine.Steer.CALMER to "Calmer",
         com.music.aalap.data.recommendation.engine.Steer.ENERGY to "More energy",
