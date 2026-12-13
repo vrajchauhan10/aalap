@@ -1110,3 +1110,8 @@ performance implications · known limitations.
 ## iOS phase 8 — widget and equalizer
 - `iosApp/AalapWidget` WidgetKit extension (embedded, bundle `com.music.aalap.ios.widget`); data via App Group UserDefaults (`SharedNowPlaying`, id from `ALTAppGroups`), reload only on song/play-pause change.
 - Shared `AalapEq` (biquad peaking + low shelf), `AalapSound`, `EqPresets` moved from `app` to `shared`; Swift `EqTap` (MTAudioProcessingTap) attached only when Sound settings are non-flat.
+
+## Origin Island / live update for the playing song: tried, removed (Android only)
+- Tried a second promoted "live update" notification (Android 16, `android.requestPromotedOngoing`) so vivo's Origin Island would show Aalap: it worked (cover chip, countdown timer, three buttons) but the shade then listed the song twice, and at low importance vivo hid the real player card instead. Removed by choice; the single real player card stays.
+- vivo's wave-bar music card is gated by a package list compiled into `com.vivo.musicwidgetmix` (`Lb7/i0;`), not settable by the app; see `docs/VIVO_ISLAND_REQUEST.md`.
+- Kept: the Media3 notification is marked ongoing while playing (`OngoingWhilePlaying`), like Spotify's. The service also clears the test notification/channels once on start.

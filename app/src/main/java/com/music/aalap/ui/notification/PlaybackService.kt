@@ -83,12 +83,20 @@ class PlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        // Clears the island notification of the 9.9.0 test builds (removed again: it showed the song twice in the shade).
+        getSystemService(android.app.NotificationManager::class.java)?.apply {
+            cancel(1002); deleteNotificationChannel("live_now_playing"); deleteNotificationChannel("live_now_playing_low"); deleteNotificationChannel("live_now_playing_v3")
+        }
+
         webPlayer = WebMediaPlayer(mainLooper, currentSongState) { forward -> advance(forward) }
 
         mediaSession = MediaLibrarySession.Builder(this, wrap(base), LibraryCallback())
             .setSessionActivity(sessionActivity)
             .setCustomLayout(customLayout())
             .build()
+        // vivo's Origin Island / music card only pick up media notifications that are "ongoing"
+        // while playing, as Spotify's is; Media3's default one isn't, so the island skipped Aalap.
+        setMediaNotificationProvider(OngoingWhilePlaying(androidx.media3.session.DefaultMediaNotificationProvider(this)))
 
         // Compose only delivers state-change notifications once a UI has started. When
         // playback is driven from the widget/notification with no screen open, nothing
@@ -872,5 +880,20 @@ class PlaybackService : MediaLibraryService() {
         mediaSession?.release()
         mediaSession = null
         super.onDestroy()
+    }
+}
+
+/** The normal Media3 notification, marked "ongoing" while a song is playing (not when paused, so it can still be swiped away). */
+private class OngoingWhilePlaying(private val base: androidx.media3.session.MediaNotification.Provider) :
+    androidx.media3.session.MediaNotification.Provider by base {
+    override fun createNotification(
+        mediaSession: MediaSession,
+        customLayout: com.google.common.collect.ImmutableList<androidx.media3.session.CommandButton>,
+        actionFactory: androidx.media3.session.MediaNotification.ActionFactory,
+        onNotificationChangedCallback: androidx.media3.session.MediaNotification.Provider.Callback,
+    ): androidx.media3.session.MediaNotification {
+        val n = base.createNotification(mediaSession, customLayout, actionFactory, onNotificationChangedCallback)
+        if (mediaSession.player.isPlaying) n.notification.flags = n.notification.flags or android.app.Notification.FLAG_ONGOING_EVENT
+        return n
     }
 }
