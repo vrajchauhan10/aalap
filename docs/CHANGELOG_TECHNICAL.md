@@ -69,6 +69,10 @@ performance implications · known limitations.
 - iPhone mini player: horizontal `DragGesture` (72 pt; left = `next()`, right = new `previousSong()`
   without Back's restart; up = open), slide-out/slide-in as Android's `MiniPlayer`. Checked muted
   (`-muted` launch argument) on the simulator with XCUITest.
+- Android glass cards thinner, as the iPhone's frosted cards (after 9.12.0): `Glass.fill` 62% → 38% on indigo,
+  65% → 50% on cream, sheen and top rim a touch brighter. Cards only sit on the still backdrop. Bars and
+  mini player keep their look: `frosted` strength 0.55 → 0.9 over the blur (same ~34%), old-phone solid
+  2.4 / 2.45 (same ~90%).
 - Android frosted glass: `dev.chrisbanes.haze:haze:0.7.3` (the Compose 1.6 line; ~small APK cost). App wraps
   MyNavHost in `Modifier.haze(Frost state)`; tab bar and mini player use `Modifier.frosted(shape)` =
   `hazeChild` + glass fill at strength 0.55 on SDK ≥ 31, else the old ~90% solid glass. Cards inside pages

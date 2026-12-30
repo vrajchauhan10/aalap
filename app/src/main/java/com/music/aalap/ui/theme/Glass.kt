@@ -27,12 +27,14 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
  * cream and indigo themes restyles every glass surface at once.
  */
 object Glass {
-    /** The glass itself: the theme's card colour, partly see-through. */
-    val fill: Color get() = if (AalapPalette.isLight) Color(0xA6FFFFFF) else Color(0x9E1C1530)
-    /** The light caught along the top of the glass. */
-    val sheen: Color get() = if (AalapPalette.isLight) Color(0x66FFFFFF) else Color(0x14FFFFFF)
+    /** The glass itself: the theme's card colour, mostly see-through, as the iPhone's frosted cards
+     *  (about 38% on indigo, 50% on cream; it was 62% / 65% and read as flat panels on the vivo).
+     *  Cards sit on the page's still glow, so nothing moving shows through them. */
+    val fill: Color get() = if (AalapPalette.isLight) Color(0x80FFFFFF) else Color(0x611C1530)
+    /** The light caught along the top of the glass (a touch brighter, so thinner glass still reads as a pane). */
+    val sheen: Color get() = if (AalapPalette.isLight) Color(0x66FFFFFF) else Color(0x1FFFFFFF)
     /** The rim: brighter at the top, fading toward the bottom. */
-    val rimTop: Color get() = if (AalapPalette.isLight) Color(0xE6FFFFFF) else Color(0x40FFFFFF)
+    val rimTop: Color get() = if (AalapPalette.isLight) Color(0xE6FFFFFF) else Color(0x52FFFFFF)
     val rimBottom: Color get() = if (AalapPalette.isLight) Color(0x1A1A1226) else Color(0x0FFFFFFF)
 }
 
@@ -71,11 +73,12 @@ object Frost {
  * on top; otherwise the nearly solid glass at [solidStrength].
  */
 @androidx.compose.runtime.Composable
-fun Modifier.frosted(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, solidStrength: Float = 1.45f): Modifier {
+fun Modifier.frosted(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, solidStrength: Float = 2.4f): Modifier {
     val state = Frost.state.current
     return if (Frost.on && state != null) this
         .hazeChild(state, shape, Frost.style())
-        .glass(shape, tint, tintAmount, strength = 0.55f)
+        // The same fill over the blur as before the cards got thinner (~34%).
+        .glass(shape, tint, tintAmount, strength = 0.9f)
     else glass(shape, tint, tintAmount, strength = solidStrength)
 }
 

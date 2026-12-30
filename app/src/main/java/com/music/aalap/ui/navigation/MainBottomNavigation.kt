@@ -136,7 +136,7 @@ fun MainBottomNavigation(navController: NavHostController, bottomBarState: Mutab
                             // Frosted glass: the page scrolling under it is blurred (Android 12+).
                             // Older phones: nearly solid (~90%), as at the cards' 62% song titles
                             // showed through the tab labels (checked on the vivo).
-                            .frosted(barShape, solidStrength = 1.45f),
+                            .frosted(barShape, solidStrength = 2.4f),
                     ) {
                         navItems.forEach { item ->
                             NavTab(

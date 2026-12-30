@@ -186,7 +186,7 @@ fun MiniPlayer(navController: NavHostController) {
             // Frosted glass washed with the cover's colour (a lighter wash on cream): the page under
             // it is blurred on Android 12+. Older phones: ~93% solid, as lighter the song titles
             // scrolling under it showed through its own title (checked on the vivo).
-            .frosted(cardShape, tint = shownTint, tintAmount = if (com.music.aalap.ui.theme.AalapPalette.isLight) 0.22f else 0.55f, solidStrength = 1.5f)
+            .frosted(cardShape, tint = shownTint, tintAmount = if (com.music.aalap.ui.theme.AalapPalette.isLight) 0.22f else 0.55f, solidStrength = 2.45f)
             .barCelebration(likeBurst, 22.dp)
             .padding(start = 10.dp, end = 10.dp, top = 4.dp)
             .clipToBounds()
