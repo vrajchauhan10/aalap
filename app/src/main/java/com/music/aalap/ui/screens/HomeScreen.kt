@@ -2,6 +2,7 @@
 
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.fadeTopWhen
 import com.music.aalap.ui.theme.statusBarsSteady
 import com.music.aalap.ui.theme.glass
 import com.music.aalap.ui.theme.aalapBackdrop
@@ -212,10 +213,12 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         com.music.aalap.ui.navigation.HomeTabEvents.refresh.collect { listState.animateScrollToItem(0) }
     }
+    val homeScrolled by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = com.music.aalap.ui.components.BottomClearance),
-        modifier = Modifier.fillMaxSize()
+        // Songs melt away under the clock bar once scrolled (they were cut in a hard line).
+        modifier = Modifier.fillMaxSize().fadeTopWhen(homeScrolled)
     ) {
         item { BounceIn(0, gen) { HomeHeaderRow(navController) } }
         item { GenuineWarning() }

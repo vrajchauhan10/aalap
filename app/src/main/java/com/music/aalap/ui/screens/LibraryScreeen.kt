@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.fadeTopWhen
 import com.music.aalap.ui.theme.statusBarsSteady
 import com.music.aalap.ui.theme.glass
 import com.music.aalap.ui.theme.aalapBackdrop
@@ -502,10 +503,14 @@ private fun LibraryContent(
             onLongClick = if (entry.isPlaylist && entry.spotifyId !in trendingIds) ({ removing = entry }) else null,
         )
     }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val libScrolled by remember { androidx.compose.runtime.derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0 } }
     LazyVerticalGrid(
         columns = GridCells.Fixed(if (grid) 3 else 1),
+        state = gridState,
         contentPadding = PaddingValues(bottom = com.music.aalap.ui.components.BottomClearance),
-        modifier = Modifier.fillMaxSize(),
+        // Rows melt away under the header once scrolled (they were cut in a hard line).
+        modifier = Modifier.fillMaxSize().fadeTopWhen(libScrolled),
     ) {
         val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan) = { GridItemSpan(maxLineSpan) }
         if (com.music.aalap.data.preferences.OfflineState.isOffline) {

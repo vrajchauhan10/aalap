@@ -69,6 +69,10 @@ performance implications · known limitations.
 - iPhone mini player: horizontal `DragGesture` (72 pt; left = `next()`, right = new `previousSong()`
   without Back's restart; up = open), slide-out/slide-in as Android's `MiniPlayer`. Checked muted
   (`-muted` launch argument) on the simulator with XCUITest.
+- Android soft top edge (after 9.12.0): `Modifier.fadeTopWhen(scrolled)` (Glass.kt) on Home's list, Library's
+  grid and the player's list: once scrolled, the top 24 dp fades out (DstIn gradient, fades in over 0.2 s);
+  the list gets its own offscreen layer only while scrolled. Content was cut in a hard line under the clock
+  bar (the iPhone blurs that edge). A blur strip there would blur the page's own title at rest.
 - Android glass cards thinner, as the iPhone's frosted cards (after 9.12.0): `Glass.fill` 62% → 38% on indigo,
   65% → 50% on cream, sheen and top rim a touch brighter. Cards only sit on the still backdrop. Bars and
   mini player keep their look: `frosted` strength 0.55 → 0.9 over the blur (same ~34%), old-phone solid

@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.fadeTopWhen
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.border
@@ -395,10 +396,15 @@ fun PlayerScreen(navController: NavController) {
                     )
             )
         }
+        val playerList = androidx.compose.foundation.lazy.rememberLazyListState()
+        val playerScrolled by remember { androidx.compose.runtime.derivedStateOf { playerList.firstVisibleItemIndex > 0 || playerList.firstVisibleItemScrollOffset > 0 } }
         androidx.compose.foundation.lazy.LazyColumn(
+            state = playerList,
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility),
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility)
+                // Scrolled down to the steer buttons and lyrics: the cover melts away at the top.
+                .fadeTopWhen(playerScrolled),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
         item {

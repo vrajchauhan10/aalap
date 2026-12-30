@@ -5,6 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,6 +83,35 @@ fun Modifier.frosted(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45
         // The same fill over the blur as before the cards got thinner (~34%).
         .glass(shape, tint, tintAmount, strength = 0.9f)
     else glass(shape, tint, tintAmount, strength = solidStrength)
+}
+
+/**
+ * Once a list has scrolled, its content melts away over the top [height] instead of being cut
+ * in a hard line under the clock bar (the iPhone blurs that edge). Fades in over 0.2 s when
+ * scrolling starts; at the top of the page nothing is faded, so titles stay crisp. Only while
+ * scrolled is the list drawn into its own layer (what the fade needs); read only while drawing.
+ */
+@androidx.compose.runtime.Composable
+fun Modifier.fadeTopWhen(scrolled: Boolean, height: androidx.compose.ui.unit.Dp = 24.dp): Modifier {
+    val k by androidx.compose.animation.core.animateFloatAsState(if (scrolled) 1f else 0f, androidx.compose.animation.core.tween(220), label = "fadeTop")
+    return this
+        .layerWhenFading { k }
+        .drawWithContent {
+            drawContent()
+            val f = k
+            if (f > 0f) {
+                val h = height.toPx()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - f), 1f to Color.Black, startY = 0f, endY = h),
+                    size = androidx.compose.ui.geometry.Size(size.width, h),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+        }
+}
+
+private fun Modifier.layerWhenFading(k: () -> Float): Modifier = this.graphicsLayer {
+    compositingStrategy = if (k() > 0f) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto
 }
 
 /**
