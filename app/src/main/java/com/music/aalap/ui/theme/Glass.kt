@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +41,17 @@ object Glass {
     /** The rim: brighter at the top, fading toward the bottom. */
     val rimTop: Color get() = if (AalapPalette.isLight) Color(0xE6FFFFFF) else Color(0x52FFFFFF)
     val rimBottom: Color get() = if (AalapPalette.isLight) Color(0x1A1A1226) else Color(0x0FFFFFFF)
+
+    // Liquid Glass's edge, as on the iPhone (iOS 26): light caught bright on the top-left edge,
+    // fainter on the bottom-right, almost none on the sides between; and a soft bright band just
+    // inside the edge, so the glass reads as thick and curved (the iPhone also bends what's
+    // behind at that band, which Android 12's drawing can't do).
+    /** The specular edge, top-left → bottom-right. */
+    val specular: List<Pair<Float, Color>> get() = if (AalapPalette.isLight)
+        listOf(0f to Color(0xF2FFFFFF), 0.32f to Color(0x80FFFFFF), 0.68f to Color(0x26FFFFFF), 1f to Color(0x33201A30))
+    else listOf(0f to Color(0x8CFFFFFF), 0.3f to Color(0x24FFFFFF), 0.7f to Color(0x0DFFFFFF), 1f to Color(0x47FFFFFF))
+    /** The lens band inside the edge. */
+    val lens: Color get() = if (AalapPalette.isLight) Color(0x40FFFFFF) else Color(0x14FFFFFF)
 }
 
 /**
@@ -48,11 +61,28 @@ object Glass {
 fun Modifier.glass(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, strength: Float = 1f): Modifier {
     val base = Glass.fill.let { it.copy(alpha = (it.alpha * strength).coerceIn(0f, 1f)) }
     val fill = if (tint == null) base else androidx.compose.ui.graphics.lerp(base, tint.copy(alpha = base.alpha), tintAmount)
+    val sheen = Glass.sheen
+    val specular = Glass.specular.toTypedArray()
+    val lens = Glass.lens
     return this
         .clip(shape)
         .background(fill)
-        .background(Brush.verticalGradient(0f to Glass.sheen, 0.55f to Color.Transparent))
-        .border(1.dp, Brush.verticalGradient(listOf(Glass.rimTop, Glass.rimBottom)), shape)
+        // Built once per size (the shape's outline and brushes); each frame just draws them.
+        .drawWithCache {
+            val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+            val top = Brush.verticalGradient(0f to sheen, 0.5f to Color.Transparent)
+            val edge = Brush.linearGradient(*specular, start = Offset.Zero, end = Offset(size.width, size.height))
+            // Strokes are centred on the outline and clipped to the shape, so each shows its inner half.
+            val rim = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx() * 2)
+            val band = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx() * 2)
+            val glow = Brush.linearGradient(0f to lens, 0.5f to Color.Transparent, 1f to lens.copy(alpha = lens.alpha * 0.6f), start = Offset.Zero, end = Offset(size.width, size.height))
+            onDrawWithContent {
+                drawPath(path, top)
+                drawContent()
+                drawPath(path, glow, style = band)
+                drawPath(path, edge, style = rim)
+            }
+        }
 }
 
 /**
@@ -63,11 +93,12 @@ fun Modifier.glass(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f,
 object Frost {
     val on: Boolean get() = android.os.Build.VERSION.SDK_INT >= 31
     val state = androidx.compose.runtime.staticCompositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
-    /** The blur itself: strong enough that titles scrolling under the bar can't be read through it. */
+    /** The blur itself: clear like Liquid Glass (what's behind is softened, its colours and shapes
+     *  still easy to make out), yet enough that titles under the bar can't be read through it. */
     fun style() = dev.chrisbanes.haze.HazeStyle(
-        tint = if (AalapPalette.isLight) Color(0x33FFFFFF) else Color(0x26100B1C),
-        blurRadius = 26.dp,
-        noiseFactor = 0.08f,
+        tint = if (AalapPalette.isLight) Color(0x26FFFFFF) else Color(0x14100B1C),
+        blurRadius = 20.dp,
+        noiseFactor = 0.04f,
     )
 }
 
@@ -80,8 +111,8 @@ fun Modifier.frosted(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45
     val state = Frost.state.current
     return if (Frost.on && state != null) this
         .hazeChild(state, shape, Frost.style())
-        // The same fill over the blur as before the cards got thinner (~34%).
-        .glass(shape, tint, tintAmount, strength = 0.9f)
+        // A light fill over the blur (~27%): Liquid Glass is mostly clear.
+        .glass(shape, tint, tintAmount, strength = 0.7f)
     else glass(shape, tint, tintAmount, strength = solidStrength)
 }
 

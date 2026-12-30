@@ -69,6 +69,12 @@ performance implications · known limitations.
 - iPhone mini player: horizontal `DragGesture` (72 pt; left = `next()`, right = new `previousSong()`
   without Back's restart; up = open), slide-out/slide-in as Android's `MiniPlayer`. Checked muted
   (`-muted` launch argument) on the simulator with XCUITest.
+- Android Liquid Glass look (after 9.12.0), closer to iOS 26: `glass()` now draws (drawWithCache, built once
+  per size) a specular edge (linear top-left → bottom-right: bright, faint, faint, medium) 1.2 dp inside the
+  shape plus a 5 dp "lens" band; blur clearer (Haze 26 → 20 dp, tint ~8%, noise 0.04), fill over the blur
+  0.9 → 0.7; mini player cover wash 0.55 → 0.4; the selected tab is a saffron-tinted glass bubble with a
+  light edge and saffron icon/label (was a solid saffron pill). Not done: Liquid Glass's refraction (bending
+  what's behind at the edges) needs RuntimeShader backdrops, beyond Haze 0.7 / Compose 1.6.
 - Android soft top edge (after 9.12.0): `Modifier.fadeTopWhen(scrolled)` (Glass.kt) on Home's list, Library's
   grid and the player's list: once scrolled, the top 24 dp fades out (DstIn gradient, fades in over 0.2 s);
   the list gets its own offscreen layer only while scrolled. Content was cut in a hard line under the clock

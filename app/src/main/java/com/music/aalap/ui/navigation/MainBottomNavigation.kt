@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -187,14 +188,35 @@ object HomeTabEvents {
 
 @Composable
 private fun NavTab(item: Routes, selected: Boolean, onClick: () -> Unit) {
-    val pill by animateColorAsState(if (selected) Saffron else Color.Transparent, label = "tabPill")
-    val content by animateColorAsState(if (selected) OnSaffron else TextMuted, label = "tabContent")
+    // The chosen tab is a lens of saffron-tinted glass with a light-catching edge (as the iPhone's
+    // Liquid Glass tab bar), its icon and label in saffron; it was a solid orange pill.
+    val light = com.music.aalap.ui.theme.AalapPalette.isLight
+    val pill by animateColorAsState(if (selected) Saffron.copy(alpha = if (light) 0.20f else 0.24f) else Color.Transparent, label = "tabPill")
+    val content by animateColorAsState(if (selected) (if (light) Color(0xFFD0601A) else Saffron) else TextMuted, label = "tabContent")
+    val lit by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, label = "tabLit")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .pressSquish(0.9f)
             .clip(RoundedCornerShape(24.dp))
             .background(pill)
+            .drawWithCache {
+                val edge = Brush.linearGradient(
+                    0f to Color.White.copy(alpha = 0.55f), 0.35f to Color.White.copy(alpha = 0.10f),
+                    0.7f to Color.Transparent, 1f to Color.White.copy(alpha = 0.22f),
+                    start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+                )
+                val r = 24.dp.toPx(); val w = 1.dp.toPx()
+                onDrawWithContent {
+                    drawContent()
+                    if (lit > 0f) drawRoundRect(
+                        edge, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                        size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r), alpha = lit,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+                    )
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
