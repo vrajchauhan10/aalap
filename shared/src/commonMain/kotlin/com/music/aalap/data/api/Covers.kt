@@ -23,4 +23,15 @@ object Covers {
         "i.ytimg.com" in url -> url.replace(Regex("""/(default|mqdefault)\.jpg"""), "/hqdefault.jpg")
         else -> url
     }
+
+    private val SPOTIFY_ANY = Regex("""ab67616d0000(1e02|4851|b273)""")
+
+    /**
+     * The biggest version, for the full-screen player only. Spotify keeps a 1500 px copy of most
+     * album covers (…82c1, ~430 KB) next to the 640 px one (…b273, ~120 KB): on a phone the player's
+     * cover is ~1000 px wide, so the 640 px picture looked soft. Old covers can lack the big copy,
+     * so callers keep [hd] as the fallback. Other services: same as [hd].
+     */
+    fun full(url: String): String =
+        if ("i.scdn.co" in url || "spotifycdn.com" in url) url.replace(SPOTIFY_ANY, "ab67616d000082c1") else hd(url)
 }

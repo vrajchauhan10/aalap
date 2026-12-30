@@ -22,6 +22,10 @@
 
     <queries>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
+        <!-- The story share sheet shows these apps' buttons only when they're installed. -->
+        <package android:name="com.instagram.android"/>
+        <package android:name="com.snapchat.android"/>
+        <package android:name="com.whatsapp"/>
     </queries>
 
     <application

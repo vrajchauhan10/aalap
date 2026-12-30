@@ -108,30 +108,14 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
     // playing and append them, so music keeps going like Spotify's autoplay instead of
     // looping the same list. On by default; can be turned off via [autoplayRadioEnabled].
     var autoplayRadioEnabled = true
-    @Volatile private var radioLoading = false
 
     private fun maybeExtendRadio(queueSongs: List<SongsModel>, cur: Int) {
-        if (!autoplayRadioEnabled || radioLoading) return
+        if (!autoplayRadioEnabled) return
         // Looping the queue: it starts over at the end, nothing gets added.
         if (currentSongState.loopsQueue) return
         // Only start fetching when we're within one track of the end.
         if (cur < queueSongs.size - 2) return
-        // The chain continues from the last song in the queue; each song is appended as soon as it's picked.
-        val seed = queueSongs.lastOrNull() ?: return
-        radioLoading = true
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                repository.provideRecommendations(seed, queueSongs.mapTo(HashSet()) { it.id }).collect { song ->
-                    val existing = currentSongState.queue.value
-                    if (existing.none { it.id == song.id }) currentSongState.updateQueue(existing + song)
-                }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                android.util.Log.w("PlayerViewModel", "radio top-up failed: $e")
-            } finally {
-                radioLoading = false
-            }
-        }
+        com.music.aalap.di.SmartPlay.extend(com.music.aalap.MyApplication.instance, currentSongState)
     }
 
     // Function to play the next song in the album
@@ -273,29 +257,10 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
      * engine), instead of playing the list it was tapped from in order.
      */
     fun playWithRadio(song: SongsModel, context: Context, showPlayer: Boolean = true) {
-        com.music.aalap.data.recommendation.PlayContext.chose(song)
-        updateQueue(listOf(song))
-        updateSongState(song.coverUri, song.title, song.singer, true, song.id, 0, song.album)
-        SongPlayer.playSong(song.url, context)
-        appendRadio(song)
+        com.music.aalap.di.SmartPlay.single(context, currentSongState, song,
+            length = com.music.aalap.data.recommendation.engine.QueueEngine.DEFAULT_LENGTH)
         // Wrapped plays your top song behind its story: the player stays closed there.
         if (showPlayer) openPlayer()
-    }
-
-    /**
-     * Appends the engine's chain after [song], one song at a time, while [song]'s radio
-     * is still the active queue (the user didn't start something else).
-     */
-    private fun appendRadio(song: SongsModel) {
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                repository.provideRecommendations(song, setOf(song.id)).collect { next ->
-                    val current = currentSongState.queue.value
-                    if (current.firstOrNull()?.id != song.id) throw kotlinx.coroutines.CancellationException("queue replaced")
-                    if (current.none { it.id == next.id }) currentSongState.updateQueue(current + next)
-                }
-            }
-        }
     }
 
     fun playSongAt(queueSongs: List<SongsModel>, index: Int, context: Context) {

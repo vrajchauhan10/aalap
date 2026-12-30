@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import com.music.aalap.ui.components.pressSquish
 import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -239,7 +241,7 @@ private fun ArtistOverviewContent(
                     contentDescription = "",
                     tint = com.music.aalap.ui.theme.TextPrimary,
                     modifier = Modifier
-                        .statusBarsPadding()
+                        .statusBarsSteady()
                         .padding(16.dp, 12.dp)
                         .size(26.dp)
                         .clickable(
@@ -780,7 +782,7 @@ fun ArtistReleasesScreen(navController: NavController, artistName: String) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
+                        .statusBarsSteady()
                         .padding(16.dp, 12.dp, 16.dp, 12.dp),
                 ) {
                     Icon(
@@ -867,8 +869,8 @@ private fun ReleaseSectionHeader(title: String) {
 private fun ReleaseFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) com.music.aalap.ui.theme.TextPrimary else com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(20.dp))
+            .background(if (selected) com.music.aalap.ui.theme.TextPrimary else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

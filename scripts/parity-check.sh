@@ -11,8 +11,8 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 fail=0
 
 echo "1/4 tests on Android (JVM), Apple native, iOS simulator…"
-./gradlew -q :app:testDebugUnitTest :shared:jvmTest :spotify:jvmTest :shared:macosArm64Test :spotify:macosArm64Test \
-  :shared:iosSimulatorArm64Test :spotify:iosSimulatorArm64Test || fail=1
+./gradlew -q :app:testDebugUnitTest :shared:jvmTest :spotify:jvmTest :shared:macosArm64Test :ios-core:macosArm64Test :spotify:macosArm64Test \
+  :shared:iosSimulatorArm64Test :ios-core:iosSimulatorArm64Test :spotify:iosSimulatorArm64Test || fail=1
 
 echo "2/4 iOS app builds for iPhone…"
 xcodebuild -project iosApp/Aalap.xcodeproj -scheme Aalap -configuration Debug -destination 'generic/platform=iOS' \

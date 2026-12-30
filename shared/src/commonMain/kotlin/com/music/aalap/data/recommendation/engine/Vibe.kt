@@ -85,6 +85,21 @@ class Vibe(
             return Vibe(sharp.mapValues { it.value / total }, 1.0 - exp(-mass / 1.6), styles)
         }
 
+        /**
+         * Turns down feels the song's measured [energy] (0..1) clearly disagrees with: energetic
+         * and party for a calm song (under 0.4), sad, chill and focus for a loud one (over 0.7).
+         * Labels from playlists can be wrong; the measured sound is the song itself. Pure, unit-tested.
+         */
+        fun agreeWithSound(raw: MutableMap<Feel, Double>, energy: Double) {
+            if (energy < 0.4) {
+                val f = (0.35 + 0.65 * (energy - 0.2) / 0.2).coerceIn(0.35, 1.0)
+                for (k in listOf(Feel.ENERGETIC, Feel.PARTY)) raw[k]?.let { raw[k] = it * f }
+            } else if (energy > 0.7) {
+                val f = (1.0 - 0.5 * (energy - 0.7) / 0.2).coerceIn(0.5, 1.0)
+                for (k in listOf(Feel.SAD, Feel.CHILL, Feel.FOCUS)) raw[k]?.let { raw[k] = it * f }
+            }
+        }
+
         /** Adds [b] (times [w]) to the raw evidence [a]. */
         fun addInto(a: MutableMap<Feel, Double>, b: Map<Feel, Double>, w: Double) {
             for ((f, v) in b) a[f] = (a[f] ?: 0.0) + v * w

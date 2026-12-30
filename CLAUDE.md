@@ -14,6 +14,7 @@ Detailed docs (read only what the task needs):
 - `docs/CHANGELOG_TECHNICAL.md` — technical change log (update for significant changes)
 - `docs/RELEASING.md` — signing key, updates without uninstalling, data compatibility, rollback
 - `docs/COMPATIBILITY.md` — what's verified on which device, known limitations
+- `docs/GOOGLE_SIGN_IN.md` — likes/playlists saved to a Google account: setup, rules, behaviour
 - `docs/PROVIDERS.md` — each music source: how it's used, official status, what official APIs allow
 - `docs/recommendation/README.md` — recommendation engine pipeline and weights
 - `CHANGELOG.md` — user-facing release notes (one entry per version)
@@ -24,6 +25,7 @@ Detailed docs (read only what the task needs):
 | `app` | Everything user-facing: UI, player, sources, recommendations, storage |
 | `innertube` | Trimmed Metrolist YouTube Music client (Ktor, NewPipeExtractor, Rhino) |
 | `shared` | Kotlin Multiplatform (jvm + iOS) plain-Kotlin app logic moved out of `app`, same packages: entity models, `SongMatcher`/`SongVersion`, `Vibe`/`Fusion`/`Harmony`/`TasteProfile`/`MixClean`, `KeyDetector`/`AudioFeatures`/`BiquadFilter`, `QueueNav`, `PlaybackSync`, `SearchRank`, `LyricMatch`. Tests in `shared/src/commonTest` (kotlin.test) |
+| `ios-core` (folder `iosApp/core`) | **iPhone only**, Kotlin for Apple targets: the Swift-facing facade (`core/Aalap*`), JioSaavn/Gaana/YouTube links, sqlite3 + UserDefaults storage, EQ maths. Uses `shared`; `app` must never depend on it. Tests in `iosApp/core/src/appleTest` |
 | `spotify` | Kotlin Multiplatform (jvm + iOS) Spotify web/GraphQL client, TOTP auth, Canvas; SpotiFLAC is jvm-only. Platform bits in `Platform.kt` (expect/actual) |
 
 Package `com.metrolist.music.utils` inside `app` is ported YouTube stream decoding
@@ -35,9 +37,9 @@ create `local.properties` with `sdk.dir=`) or Gradle fails with "SDK location no
 ```
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest :innertube:testDebugUnitTest :spotify:jvmTest :shared:jvmTest
-./gradlew :spotify:compileKotlinIosArm64 :shared:compileTestKotlinIosSimulatorArm64   # iOS compile check
-./gradlew :shared:macosArm64Test :spotify:macosArm64Test   # same Kotlin/Native runtime as iPhone, no simulator
-# iOS app: iosApp/Aalap.xcodeproj (SwiftUI; its build phase runs :shared:embedAndSignAppleFrameworkForXcode)
+./gradlew :spotify:compileKotlinIosArm64 :ios-core:compileTestKotlinIosSimulatorArm64   # iOS compile check
+./gradlew :shared:macosArm64Test :ios-core:macosArm64Test :spotify:macosArm64Test   # same Kotlin/Native runtime as iPhone, no simulator
+# iOS app: iosApp/Aalap.xcodeproj (SwiftUI; its build phase runs :ios-core:embedAndSignAppleFrameworkForXcode)
 scripts/release.sh [--install]   # release: tests, signer/version/changelog checks, dist/, adb install -r
 ./gradlew :app:assembleDebug     # com.music.aalap.debug: installs beside the real app (fresh-install tests)
 ```
@@ -49,7 +51,7 @@ recommendation test endpoint on `127.0.0.1:8765` (`QueueEndpoint`).
 
 ## Architecture in one paragraph
 `MyApplication` (Hilt) sets up YouTube session state, schedules `LibrarySyncWorker`
-(hourly), and warms Home caches. `MainActivity` hosts Compose `App()` → `MyNavHost`
+(every 3 h), and warms Home caches. `MainActivity` hosts Compose `App()` → `MyNavHost`
 (string routes in `ui/navigation/Routes.kt`). Screens use Hilt ViewModels → `AppRepository`
 → `data/api/Api` (Flow<`Response<T>`>). Playback state lives in the singleton
 `di/CurrentSongState` (Compose `MutableState`s); the singleton object `di/SongPlayer` owns
@@ -90,11 +92,11 @@ on every song, on every frame, or forever? Specifically:
 
 ## Working rule: every change ships on Android AND iOS
 The app exists on both phones and must stay the same. For any feature, fix or setting:
-1. **Logic goes in `shared/` (or `spotify/`)**, never only in `app/`. Anything a screen needs —
-   data, rules, scoring, parsing, state — is written once in Kotlin `commonMain`. `app/` and
-   `iosApp/` only draw screens and call the platform (ExoPlayer / AVPlayer, notifications,
-   storage glue). If the logic you need is still in `app/` (see `docs/PARITY.md`), move it
-   to `shared/` as part of the change.
+1. **Keep iPhone work out of the main code.** Android (`app/`, `innertube/`) is the main app and
+   isn't restructured for iOS. Anything only the iPhone needs goes under `iosApp/` (Swift in
+   `AalapIOS/`, Kotlin in `core/` = `:ios-core`), never in `app/` or `shared/`. `shared/` holds
+   only what Android itself runs on (the recommendation engine, matching, models); the iPhone
+   reuses it as is. Move `app/` logic to `shared/` only when that's asked for.
 2. **Do both UIs in the same change**: Compose in `app/`, SwiftUI in `iosApp/AalapIOS/`.
    If iOS can't do it, build the closest iOS alternative and record it in `docs/PARITY.md`
    (🔁 alternative / ❌ not allowed, with the reason). Don't leave iOS silently behind.

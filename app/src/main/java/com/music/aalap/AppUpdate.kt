@@ -150,7 +150,7 @@ object AppUpdate {
             ?.let { parse(it) }?.takeIf { isNewer(it.version, current()) }
 
     /**
-     * Called from the hourly library sync, so it adds no wake-ups of its own: asks GitHub at
+     * Called from the library sync, so it adds no wake-ups of its own: asks GitHub at
      * most once a day and, when a newer Aalap exists, shows "Aalap X is available" (again
      * every 3 days until updated). Tapping it opens Profile with Update now.
      */

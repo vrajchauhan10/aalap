@@ -74,7 +74,7 @@ OkHttp (app: Media3 HTTP, sources, Firestore REST) and Ktor+OkHttp (`:spotify`,
 `:innertube`). No shared client config verified across modules. External services:
 Spotify web/GraphQL (needs `sp_dc`), YouTube Music InnerTube + googlevideo, JioSaavn,
 Gaana, SpotiFLAC community proxies (Tidal/Amazon), Soulseek P2P, LRCLIB (lyrics),
-Last.fm (optional key), Firebase Auth/Firestore REST (optional, from `google-services.json`).
+Last.fm (optional key), Firebase Auth/Firestore REST (optional, from `google-services.json`: Blend, and likes/playlists saved to a Google sign-in, `docs/GOOGLE_SIGN_IN.md`).
 
 ## Background execution
 | Mechanism | When | Notes |

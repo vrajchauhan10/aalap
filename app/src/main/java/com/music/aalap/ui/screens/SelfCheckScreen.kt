@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -239,7 +240,7 @@ fun SelfCheckScreen(navController: NavController) {
             }
             results.forEach { r ->
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceHigh).padding(14.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).padding(14.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Dot(r.status)
@@ -264,7 +265,7 @@ fun SelfCheckScreen(navController: NavController) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
                         "Check again", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(SurfaceHigh)
+                        modifier = Modifier.padding(top = 6.dp).glass(RoundedCornerShape(50))
                             .clickable { round++ }.padding(horizontal = 20.dp, vertical = 10.dp),
                     )
                 }

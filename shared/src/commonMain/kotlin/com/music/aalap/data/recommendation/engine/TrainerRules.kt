@@ -20,6 +20,9 @@ interface PlaylistSource {
  * for the music model. Scheduling (weekly, Wi-Fi, resuming) stays with each platform.
  */
 object TrainerRules {
+    /** Each further playlist with the label adds this, up to [VOTE_CAP]. */
+    const val VOTE_STEP = 0.15
+    const val VOTE_CAP = 1.3
     /** English: its own decades and genres (the Indian feeds' Bollywood eras and sufi/ghazal don't fit). */
     private fun englishFeeds(): List<TrainerFeed> = listOf(
         TrainerFeed("romantic english love songs", "ROMANTIC", "mood"),
@@ -101,21 +104,61 @@ object TrainerRules {
         return (chosen.map(norm).sorted() + extra).distinct().take(5)
     }
 
-    /** Reads [feed]'s playlists and stores what they teach. [unmetered] (Wi-Fi) reads more of them. */
-    suspend fun learn(source: PlaylistSource, db: RecoDb, lang: String, feed: TrainerFeed, unmetered: Boolean) {
-        val playlists = source.categoryPlaylists(feed.query, if (unmetered) 6 else 4)
+    /**
+     * Other ways people name the same kind of playlist. Each finds different playlists, so one feed
+     * reaches about three times as many songs as its single name did. Pure, unit-tested.
+     */
+    fun wordings(feed: TrainerFeed): List<String> {
+        val q = feed.query
+        return listOf(q, "best $q", "top $q hits").distinct()
+    }
+
+    /**
+     * Until the engine knows this many songs it keeps learning: a new round can start 6 hours after
+     * the last (on Wi-Fi, your own languages only) instead of a week later. About five times what a
+     * phone knew after the old weekly rounds (11,700 songs on the test phone, Dec 2026).
+     */
+    const val GROW_TARGET = 60_000
+    const val GROW_EVERY_MS = 6 * 3_600_000L
+
+    /** A growth round is due. Pure, unit-tested. */
+    fun growing(songsKnown: Int, sinceLastRoundMs: Long, unmetered: Boolean) =
+        unmetered && songsKnown < GROW_TARGET && sinceLastRoundMs > GROW_EVERY_MS
+
+    /** Playlists read per feed and round: on Wi-Fi 12 (was 6), on mobile data 4 (as before). */
+    fun perRound(unmetered: Boolean) = if (unmetered) 12 else 4
+
+    /**
+     * Which of a feed's playlists this [round] reads: a different window each round, so week after
+     * week new playlists are learned instead of the same six again. Pure, unit-tested.
+     */
+    fun window(found: List<String>, round: Int, per: Int): List<String> {
+        if (found.size <= per) return found
+        val start = (round.coerceAtLeast(0) * per) % found.size
+        return (0 until per).map { found[(start + it) % found.size] }
+    }
+
+    /**
+     * Reads [feed]'s playlists and stores what they teach. [unmetered] (Wi-Fi) reads more of them;
+     * [round] (counted by each platform) picks which ones.
+     */
+    suspend fun learn(source: PlaylistSource, db: RecoDb, lang: String, feed: TrainerFeed, unmetered: Boolean, round: Int = 0) {
+        val names = if (unmetered) wordings(feed) else listOf(feed.query)
+        val found = names.flatMap { runCatching { source.categoryPlaylists(it, 24) }.getOrDefault(emptyList()) }.distinct()
+        val playlists = window(found, round, perRound(unmetered))
         var n = 0
         for (plId in playlists) {
-            val songs = source.playlistSongs(plId, 80)
+            // 100 songs (was 80): Spotify's first page, so no extra request.
+            val songs = source.playlistSongs(plId, 100)
             if (songs.isEmpty()) continue
             val cands = songs.filterNot { EngineGenres.isVersion(it.title) || EngineGenres.isVersion(it.album) }.map(SongBridge::toCandidate)
             // Covers and karaoke versions match the original by title: only the playlist's own artists' songs count.
             val ids = db.resolveAll(cands).zip(cands).filter { (s, c) -> SongMatcher.artistsOverlap(s.artists, c.artists) }.map { it.first.id }
             // The playlist, in order, is also a sentence the music model learns from.
             db.putSeq("pl:$plId", ids)
-            // The first playlist is the clearest example; the second still counts, a bit less.
-            val w = if (n == 0) 1.0 else 0.8
-            db.putTags(ids, feed.tag, feed.kind, w)
+            // Every playlist is a vote: a song on five gym playlists is surely energetic, one on a
+            // single gym playlist (a slow song slipped in) only a little. The first vote counts 0.7.
+            db.voteTags(ids, feed.tag, feed.kind, first = 0.7, step = VOTE_STEP, cap = VOTE_CAP)
             // A Hindi mood playlist mostly holds Hindi songs: a language hint for songs nothing else places.
             // English playlists (chill, workout, acoustic) often hold Indian songs: those aren't tagged English.
             val langIds = if (lang != "english") ids else db.resolveAll(cands).zip(cands)

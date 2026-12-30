@@ -18,4 +18,7 @@ rootProject.name = "aalap"
 include(":app")
 include(":spotify")
 include(":innertube")
- include(":shared")
+include(":shared")
+// iPhone only: lives with the iPhone app. Nothing Android uses depends on it.
+include(":ios-core")
+project(":ios-core").projectDir = file("iosApp/core")

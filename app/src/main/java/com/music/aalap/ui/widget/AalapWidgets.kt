@@ -138,6 +138,39 @@ object AalapWidgets {
         }
     }
 
+    /** Moves the large widget's bar and times, and nothing else (no cover, no buttons). */
+    fun tick(context: Context, positionMs: Long, durationMs: Long) {
+        val s = current
+        if (s.title.isBlank()) return
+        val dur = durationMs.coerceAtLeast(0L)
+        val pos = positionMs.coerceAtLeast(0L)
+        val now = s.copy(positionMs = pos, durationMs = dur, progress = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f)
+        // Kept, so a widget that's added or resized mid-song starts at the right place.
+        current = now
+        val app = context.applicationContext
+        val manager = AppWidgetManager.getInstance(app)
+        val ids = manager.getAppWidgetIds(ComponentName(app, AalapWidgetLarge::class.java))
+        if (ids.isEmpty()) return
+        scope.launch {
+            renderLock.withLock {
+                manager.partiallyUpdateAppWidget(ids, RemoteViews(app.packageName, R.layout.widget_large).apply { progress(now) })
+            }
+        }
+    }
+
+    private fun RemoteViews.progress(s: WidgetState) {
+        val idle = s.title.isBlank()
+        setProgressBar(R.id.widget_progress, 1000, (s.progress * 1000).toInt(), false)
+        // The elapsed time ticks by itself while playing (no redraw needed).
+        setChronometer(
+            R.id.widget_elapsed,
+            android.os.SystemClock.elapsedRealtime() - s.positionMs, null, s.playing && !idle,
+        )
+        setTextViewText(R.id.widget_duration, if (s.durationMs > 0) formatTime(s.durationMs) else "")
+        // Times only when the song's length is known (else just the bar).
+        setViewVisibility(R.id.widget_times, if (s.durationMs > 0 && !idle) android.view.View.VISIBLE else android.view.View.GONE)
+    }
+
     private val renderLock = kotlinx.coroutines.sync.Mutex()
 
     @Volatile private var latest = WidgetState()
@@ -200,19 +233,11 @@ object AalapWidgets {
             setOnClickPendingIntent(R.id.widget_prev, action(context, ACTION_PREV, large))
             setTextViewText(R.id.widget_artist, if (idle) context.getString(R.string.widget_idle_subtitle) else s.artist)
             if (large) {
-                setProgressBar(R.id.widget_progress, 1000, (s.progress * 1000).toInt(), false)
+                progress(s)
                 // Tap zones along the bar: each seeks to the middle of its slice.
                 if (!idle) SEEK_ZONES.forEachIndexed { i, id ->
                     setOnClickPendingIntent(id, seekAction(context, (i + 0.5f) / SEEK_ZONES.size))
                 }
-                // The elapsed time ticks by itself while playing (no redraw needed).
-                setChronometer(
-                    R.id.widget_elapsed,
-                    android.os.SystemClock.elapsedRealtime() - s.positionMs, null, s.playing && !idle,
-                )
-                setTextViewText(R.id.widget_duration, if (s.durationMs > 0) formatTime(s.durationMs) else "")
-                // Times only when the song's length is known (else just the bar).
-                setViewVisibility(R.id.widget_times, if (s.durationMs > 0 && !idle) android.view.View.VISIBLE else android.view.View.GONE)
                 setImageViewResource(R.id.widget_like, if (s.liked) R.drawable.ic_notif_heart_filled else R.drawable.ic_notif_heart)
                 // Gold when liked, white otherwise.
                 setInt(R.id.widget_like, "setColorFilter", if (s.liked) 0xFFFFC94D.toInt() else 0xFFE9E9EE.toInt())
@@ -225,13 +250,9 @@ object AalapWidgets {
         return "%02d:%02d".format(total / 60, total % 60) // same style as the elapsed time
     }
 
-    /** True when at least one Aalap widget is on the home screen. */
-    fun anyPlaced(context: Context): Boolean {
-        val m = AppWidgetManager.getInstance(context)
-        return m.getAppWidgetIds(ComponentName(context, AalapWidgetLarge::class.java)).isNotEmpty() ||
-            m.getAppWidgetIds(ComponentName(context, AalapWidgetCompact::class.java)).isNotEmpty() ||
-            m.getAppWidgetIds(ComponentName(context, AalapWidgetQueue::class.java)).isNotEmpty()
-    }
+    /** True when the large widget (the only one that shows progress) is on the home screen. */
+    fun largePlaced(context: Context): Boolean =
+        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, AalapWidgetLarge::class.java)).isNotEmpty()
 
     private fun seekAction(context: Context, fraction: Float): PendingIntent {
         val intent = Intent(context, AalapWidgetLarge::class.java)

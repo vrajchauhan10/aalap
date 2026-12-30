@@ -110,12 +110,32 @@ object LanguageGuess {
         else -> ""
     }
 
-    /** Hindi and Urdu film songs are one language to a listener. */
-    fun same(a: String, b: String): Boolean {
-        val x = a.lowercase().let { if (it == "urdu") "hindi" else it }
-        val y = b.lowercase().let { if (it == "urdu") "hindi" else it }
-        return x == y
-    }
+    /** One name per language a listener hears: Hindi and Urdu film songs are the same one. */
+    fun canon(language: String): String = language.lowercase().trim().let { if (it == "urdu") "hindi" else it }
+
+    fun same(a: String, b: String): Boolean = canon(a) == canon(b)
+
+    /** How much of an artist's known songs must be in one language for the artist to decide it. */
+    private const val SINGS_MOSTLY = 0.7
+
+    /**
+     * The language of a song no service labels. What the song says about itself comes first
+     * ("(Telugu)", Tamil letters), then an artist who sings mostly in one language. For an artist
+     * who sings in several (Shreya Ghoshal, B Praak), the title's own words and the playlists it's
+     * on ([tagged], looked up only if needed) decide before the artist's most common language does.
+     * Pure, unit-tested.
+     */
+    fun resolve(
+        title: String, album: String, artists: String,
+        artistLanguage: String, artistShare: Double, tagged: () -> String = { "" },
+    ): String = labelled(title, album)
+        .ifBlank { script("$title $artists") }
+        .ifBlank { if (artistShare >= SINGS_MOSTLY) artistLanguage else "" }
+        .ifBlank { ofArtist(artists) }
+        .ifBlank { of(title, album) }
+        .ifBlank { tagged() }
+        .ifBlank { artistLanguage }
+        .let(::canon)
 
     /** A title's likely language from its words ("" when it doesn't say). */
     fun of(title: String, album: String = ""): String {

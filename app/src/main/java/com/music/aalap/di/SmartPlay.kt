@@ -36,10 +36,11 @@ object SmartPlay {
             return
         }
         job?.cancel()
+        // Before the song starts, so the queue top-up knows this one is already being built.
+        PlayContext.choseFromList(song, list, name)
         state.updateQueue(listOf(song))
         state.updateSongState(song.coverUri, song.title, song.singer, true, song.id, 0, name)
         SongPlayer.playSong(song.url, app)
-        PlayContext.choseFromList(song, list, name)
         job = scope.launch {
             runCatching {
                 Recommender.next(app, song, setOf(song.id), length = 6).collect { next ->
@@ -53,16 +54,17 @@ object SmartPlay {
     }
 
     /** One song (a voice request, a search result): it plays, then recommendations that fit it. */
-    fun single(context: Context, state: CurrentSongState, song: SongsModel) {
+    fun single(context: Context, state: CurrentSongState, song: SongsModel, length: Int = 6) {
         val app = context.applicationContext
         job?.cancel()
+        // Before the song starts, so the queue top-up knows this one is already being built.
+        PlayContext.chose(song)
         state.updateQueue(listOf(song))
         state.updateSongState(song.coverUri, song.title, song.singer, true, song.id, 0, song.album)
         SongPlayer.playSong(song.url, app)
-        PlayContext.chose(song)
         job = scope.launch {
             runCatching {
-                Recommender.next(app, song, setOf(song.id), length = 6).collect { next ->
+                Recommender.next(app, song, setOf(song.id), length = length).collect { next ->
                     val q = state.queue.value
                     if (q.firstOrNull()?.id != song.id) throw CancellationException("queue replaced")
                     if (q.none { it.id == next.id }) state.updateQueue(q + next)
@@ -160,7 +162,17 @@ object SmartPlay {
         val q = state.queue.value
         val cur = q.indexOfFirst { it.id == state.songId.value }
         if (cur < 0 || q.size - 1 - cur > 3) return
-        val last = q.lastOrNull() ?: return
+        extend(app, state)
+    }
+
+    /**
+     * Adds the next songs after the last one in the queue, unless that's already happening. The
+     * player screen had its own copy of this: near the end of a queue both ran, doing the same
+     * searches twice, and that copy kept adding the old queue's songs to a new one you'd started.
+     */
+    fun extend(app: Context, state: CurrentSongState) {
+        if (toppingUp || job?.isActive == true) return
+        val last = state.queue.value.lastOrNull() ?: return
         toppingUp = true
         scope.launch {
             try {

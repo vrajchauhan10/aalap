@@ -1,5 +1,7 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -148,7 +150,7 @@ private fun BlendScreen(state: CurrentSongState, onClose: () -> Unit) {
 
     PullToClose(onClose, Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(blendWash(Color(0xFF3A1A3E)), AppBackground, AppBackground)))) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsSteady().navigationBarsPadding().padding(horizontal = 20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Text("Blend", color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -479,7 +481,7 @@ private fun MergingOrbs(modifier: Modifier) {
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp).clip(RoundedCornerShape(22.dp)).background(Surface).padding(18.dp)) { content() }
+    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp).glass(RoundedCornerShape(22.dp)).padding(18.dp)) { content() }
 }
 
 @Composable

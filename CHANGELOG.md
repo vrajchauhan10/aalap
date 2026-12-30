@@ -4,6 +4,84 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.12.0 — 30 Dec 2026 (build 118)
+- **Share to your story, as on Spotify.** Share on any song now opens a preview of a Spotify-style
+  poster (one card: the cover, the song and artist on a panel in the cover's colour, Aalap's mark,
+  and "crafted by V"), with three backgrounds to pick (cover colour, blurred cover, night), or a
+  short video of the song's moving cover when it has one. The sheet now opens over the player
+  (it used to open behind it). Send it to Snapchat, Instagram or WhatsApp in one tap, save it, or pick
+  any app. Only the picture or video is sent, no link.
+- iOS: Share is its own round button on the player, just under the three dots (it was inside
+  their menu), like Android's Share button on the player.
+- iOS: the same picture and video, through the iPhone's share sheet (Snapchat, Instagram and
+  WhatsApp are there), or saved to Photos.
+- **The player grows out of the mini player** and shrinks back into it when you close it. The tab
+  bar now sinks out of sight as the player rises and comes back as it closes (it used to sit over
+  the player's buttons the whole way, then vanish at once), the tab you were on stays lit, and the
+  page no longer jumps down when the player closes.
+- **Real frosted glass on Android.** The tab bar and mini player blur the page scrolling under
+  them, like the iPhone's (Android 12 and later; older phones keep the solid glass).
+- iOS: already frosted glass (the system's own), and its tab bar already hides with the player.
+- **A calmer player.** The cover, blurred and tinted, fills the background; the first screen shows
+  just the cover, song, bar, buttons and the device/queue row. Steer buttons and quick actions are
+  one short scroll down, above the lyrics.
+- **Minimal Home.** The first three sections up front, the rest under "More for you". Turn it off
+  in Edit Home to see everything at once.
+- **Pages glow in the song's colour.** The soft light at the top of Home, Search, Library and
+  Profile drifts to the colour of what's playing.
+- **Tabs move the way you go.** Home → Search → Library glide in from that side.
+- Profile and Settings get the glass look.
+- iOS: the same minimal Home, the calmer cover-tinted player, the player zooming out of the mini
+  player (iOS 18 and later) and the song-coloured glow.
+- iOS: **Aaj ka Aalap** comes to the iPhone: today's 30 (trending, top hits, your taste and your
+  likes, new every morning) on Home, with a page showing why each song is there, Play and Shuffle.
+  The card shows the same 100 hand-drawn posters as Android, a new one each time, with the shuffle
+  button for the next.
+- iOS: Search's moods and Explore tiles get the hand-drawn craft art; Edit Home; the "crafted by V"
+  signature; the like effects (marigold petals, the mini player's petal rain and gold border, the
+  heart filling, double-tap the cover); a like button on the mini player; the player opens full screen.
+- iOS: double-tap the left or right of the cover to jump 10 seconds back or forward (taps add up);
+  the player shows where it's playing (phone, AirPods, car, AirPlay speaker); tap it for AirPlay. In
+  the car, the song, cover and "3 of 30" show on its screen, the next song is opened ahead so it starts
+  straight away, and the music pauses when the car turns off. The Search bar no longer sits on a band.
+- iOS: the Aalap logo shows while the app opens (as Android's splash) and fades into the app; the
+  double tap also works over a song's moving cover video, and the song left playing shows its heart.
+- Tapping a song in a list that has a song twice now plays the song you tapped (it could start the one
+  beside it). iOS: the same fix.
+- iOS: "Offline mode" is gone; as on Android, Aalap notices when there's no internet by itself and
+  plays your downloads (with a small "No internet" note on Home). Left on by mistake, the switch made
+  every song skip to the next with nothing playing (0:00 / 0:00). A song whose link fails or stays
+  silent for 15 s is fetched from another source, then skipped with a message if that fails too.
+- iOS: changing songs is smooth: covers are kept ready in memory (the next song's are loaded ahead),
+  the player's blurred backdrop is made once instead of every frame, and finding a song's audio no
+  longer runs where the screen is drawn. Swipe the mini player left for the next song, right for the
+  one before, or up to open the player, as on Android.
+- iOS: the opening plays Android's logo animation with "crafted by V" underneath; "crafted by V" also
+  on the connect-your-music page. The home-screen widget now shows the song (it couldn't read it
+  before), in Android's look with working Previous / Play / Next (iOS 17+), and a large size.
+
+## 9.10.0 — 23 Dec 2026 (build 116)
+- **Songs only on YouTube play again.** Aalap uses a newer YouTube player that hands over the
+  whole song, so songs no longer stop part-way or fail when the usual YouTube players refuse.
+- **A glass, minimal look.** Cards, chips, search bars, the tab bar and the mini player are now
+  see-through glass with a soft light along the top, over a gentle saffron glow; selected chips,
+  covers and the player stay as they were.
+- **See where a song plays from.** The player shows the source and quality under the artist
+  (for example "JioSaavn · 320 kbps" or "YouTube · 130 kbps").
+- iOS: **YouTube is now a music source on iPhone**, in the same order as Android (JioSaavn first
+  when it has the exact song, then YouTube, then Gaana). The exact recording YouTube Music
+  suggested plays, as on Android.
+- iOS: **the same first pages as Android.** Welcome (your name and email, kept on the phone),
+  then "Connect your music": Spotify, YouTube Music, and switches for JioSaavn and Gaana. Also in
+  Settings → Connect your music. Signing in to YouTube Music makes its "Up next" radio your own.
+- iOS: **a glass, minimal look.** Cards, the search bar, chips, buttons, the mini player and lists
+  are frosted glass (the iPhone's Liquid Glass on iOS 26) over a soft saffron glow.
+- iOS: **next songs work like Android's.** A song tapped in Liked Songs, Downloads or an artist's
+  page plays, then songs that fit it; skipping a song Aalap picked takes similar queued songs out;
+  "Less like this" and "Don't play" act at once; the queue tops up when 3 songs are left.
+- iOS: player covers in full HD, song videos off by default (as on Android), and buttons and text
+  that fit at every text size.
+
 ## 9.9.0 — 4 Dec 2026 (build 115)
 - iOS: home-screen "Now playing" widget, and an equalizer with bass boost (Settings → Sound).
 - iOS: **Aalap now has an iPhone app.** Same Spotify login, Home, Library, search, lyrics, downloads and

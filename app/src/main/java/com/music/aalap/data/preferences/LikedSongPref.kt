@@ -25,6 +25,7 @@ fun addLikedSongId(context: Context, songId: String, song: SongsModel? = null) {
     editor.apply()
     lastLikedId = songId
     lastLikedAtMs = System.currentTimeMillis()
+    com.music.aalap.data.cloud.CloudLibrary.run { added(context, listOf(likeKey(songId))) }
     likedVersion.value++
     // A like is a strong taste signal: rebuild the taste with it straight away.
     com.music.aalap.data.recommendation.engine.Personalizer.invalidate()
@@ -36,8 +37,24 @@ fun removeLikedSongId(context: Context, songId: String) {
     editor.remove(songId)
     editor.apply()
     songId.toIntOrNull()?.let { AalapLikes.remove(context, it) }
+    com.music.aalap.data.cloud.CloudLibrary.run { removed(context, listOf(likeKey(songId))) }
     likedVersion.value++
     com.music.aalap.data.recommendation.engine.Personalizer.invalidate()
+}
+
+/** Likes brought by your Google sign-in ([songs]) and ones you unliked on another phone ([gone]). */
+internal fun applyCloudLikes(context: Context, songs: List<SongsModel>, gone: Set<Int>) {
+    if (songs.isEmpty() && gone.isEmpty()) return
+    AalapLikes.addAll(context, songs, gone)
+    context.getSharedPreferences("LikedSongs", Context.MODE_PRIVATE).edit().apply {
+        songs.forEach { putString(it.id.toString(), it.id.toString()) }
+        gone.forEach { remove(it.toString()) }
+    }.apply()
+    likedVersion.value++
+    com.music.aalap.data.recommendation.engine.Personalizer.invalidate()
+    // Signed back in on a new phone: with "Auto-download Liked Songs" on (and on Wi-Fi), the
+    // returned likes start downloading now rather than at the next half-hourly check.
+    if (songs.isNotEmpty()) AutoDownloader.maybeRun(context, force = true)
 }
 
 fun isSongLiked(context: Context, songId: String): Boolean {

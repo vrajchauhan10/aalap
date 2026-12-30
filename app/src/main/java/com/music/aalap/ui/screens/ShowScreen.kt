@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -82,7 +83,7 @@ fun ShowScreen(navController: NavController, showId: String, showName: String = 
         modifier = Modifier
             .fillMaxSize()
             .background(Color(AppBackground.toArgb()))
-            .statusBarsPadding(),
+            .statusBarsSteady(),
     ) {
         item {
             Icon(

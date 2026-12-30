@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +72,7 @@ fun TodayScreen(navController: NavController) {
 
     LazyColumn(
         contentPadding = PaddingValues(bottom = 200.dp),
-        modifier = Modifier.fillMaxSize().background(AppBackground).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(AppBackground).statusBarsSteady(),
     ) {
         item {
             Row(Modifier.padding(16.dp, 12.dp)) {
@@ -90,7 +92,7 @@ fun TodayScreen(navController: NavController) {
                 Text("Play", color = OnSaffron, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Saffron).clickable { play(0) }.padding(horizontal = 28.dp, vertical = 10.dp))
                 Text("Shuffle", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(SurfaceHigh).clickable {
+                    modifier = Modifier.glass(RoundedCornerShape(50)).clickable {
                         if (list.isNotEmpty()) { val sh = list.shuffled(); player.updateQueue(sh); player.playSongAt(sh, 0, context) }
                     }.padding(horizontal = 24.dp, vertical = 10.dp))
             }

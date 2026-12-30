@@ -1,5 +1,7 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -155,7 +157,7 @@ fun BlendDetail(pairId: String, state: CurrentSongState, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         PullToClose(onClose, Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(blendWash(Color(ShareCards.blendColor(score))), AppBackground, AppBackground)))) {
             LazyColumn(
-                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                Modifier.fillMaxSize().statusBarsSteady().navigationBarsPadding(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 40.dp),
             ) {
                 item {
@@ -223,7 +225,7 @@ fun BlendDetail(pairId: String, state: CurrentSongState, onClose: () -> Unit) {
                 // How to raise it
                 item {
                     Section("Raise your Blend score")
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).padding(16.dp)) {
                         val next = BlendScore.nextBand(score)
                         val need = next?.let { BlendScore.pointsFor(match, it) }?.minus(points.total)?.coerceAtLeast(1)
                         if (next != null && need != null) {
@@ -327,7 +329,7 @@ private fun ScoreChart(history: Map<Long, Int>, today: Long, modifier: Modifier)
     val known = history.filterKeys { it <= today }
     val lo = ((known.values.minOrNull() ?: 50) - 12).coerceAtLeast(0)
     val hi = ((known.values.maxOrNull() ?: 70) + 4).coerceAtMost(100)
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Column(modifier.glass(RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Bottom) {
             week.forEachIndexed { k, d ->
                 val v = known[d]
@@ -356,7 +358,7 @@ private fun Section(title: String) =
 
 @Composable
 private fun Stat(label: String, value: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Surface).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.glass(RoundedCornerShape(16.dp)).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = color, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(label, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -374,6 +376,6 @@ private fun Tip(dot: String, color: Color, text: String) {
 @Composable
 private fun SmallPill(label: String, primary: Boolean, onClick: () -> Unit) {
     Text(label, color = if (primary) OnSaffron else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (primary) Saffron else SurfaceHigh).clickable(onClick = onClick)
+        modifier = Modifier.glass(RoundedCornerShape(50)).background(if (primary) Saffron else androidx.compose.ui.graphics.Color.Transparent).clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp))
 }

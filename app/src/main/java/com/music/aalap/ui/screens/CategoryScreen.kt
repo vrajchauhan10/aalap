@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -59,7 +60,7 @@ fun CategoryScreen(navController: NavController, genre: String, title: String) {
         modifier = Modifier
             .fillMaxSize()
             .background(com.music.aalap.ui.theme.AppBackground)
-            .statusBarsPadding()
+            .statusBarsSteady()
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

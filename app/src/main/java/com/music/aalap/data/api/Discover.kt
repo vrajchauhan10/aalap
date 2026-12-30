@@ -244,6 +244,8 @@ object Discover {
                 )
             }
         }.getOrNull()?.takeIf { it.isNotEmpty() }
+            // Saved before you blocked a song or artist: they don't come back from the saved mix.
+            ?.let { com.music.aalap.data.recommendation.engine.Feedback.keep(context, it) }
     }
 
     private fun write(context: Context, key: String, songs: List<SongsModel>) {

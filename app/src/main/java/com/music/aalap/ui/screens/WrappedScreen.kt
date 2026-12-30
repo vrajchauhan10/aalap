@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -286,7 +287,7 @@ fun WrappedScreen(navController: NavController) {
                 )
             }
     ) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsSteady().navigationBarsPadding().padding(horizontal = 18.dp)) {
             // Story bars: one per slide, filling while it shows.
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(SLIDES) { i ->

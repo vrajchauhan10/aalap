@@ -2,6 +2,7 @@
 
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.draw.clip
@@ -178,7 +179,7 @@ fun LyricsScreen(
                 indication = null,
                 onClick = {},
             )
-            .statusBarsPadding()
+            .statusBarsSteady()
             .navigationBarsPadding()
     ) {
         Box(

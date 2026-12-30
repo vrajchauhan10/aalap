@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import com.music.aalap.ui.components.swipeDownToDismiss
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloat
@@ -268,8 +269,7 @@ private fun QueueChip(label: String, onClick: () -> Unit) {
         label,
         color = com.music.aalap.ui.theme.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
@@ -358,8 +358,8 @@ private fun QueueRow(
                 shape = RoundedCornerShape(14.dp); clip = true
             }
             .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isDragging) com.music.aalap.ui.theme.SurfaceHigh else com.music.aalap.ui.theme.Surface)
+            .glass(RoundedCornerShape(14.dp))
+            .background(if (isDragging) com.music.aalap.ui.theme.SurfaceHigh else androidx.compose.ui.graphics.Color.Transparent)
             .border(1.dp, com.music.aalap.ui.theme.Saffron.copy(alpha = lift), RoundedCornerShape(14.dp))
             .clickable { onClick() }
             .padding(10.dp, 8.dp)

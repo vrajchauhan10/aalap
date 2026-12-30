@@ -34,6 +34,19 @@ object HomeSections {
     var hidden by mutableStateOf<Set<String>>(emptySet())
         private set
 
+    /**
+     * Minimal Home (on by default): the front shows only the first [MINIMAL_COUNT] sections; the
+     * rest open under "More for you". Off: every section, as before.
+     */
+    var minimal by mutableStateOf(true)
+        private set
+    const val MINIMAL_COUNT = 3
+
+    fun setMinimal(c: Context, on: Boolean) {
+        minimal = on
+        prefs(c).edit().putBoolean("minimal", on).apply()
+    }
+
     /** The movable sections, top to bottom (everything but [PINNED]). */
     var order by mutableStateOf(defaultOrder())
         private set
@@ -69,6 +82,7 @@ object HomeSections {
         if (loaded) return
         loaded = true
         hidden = prefs(c).getStringSet("hidden", emptySet())!!.toSet() - PINNED
+        minimal = prefs(c).getBoolean("minimal", true)
         prefs(c).getString("order", null)?.let { order = normalise(it.split(",")) }
     }
 

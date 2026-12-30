@@ -53,7 +53,7 @@ name. Line counts are approximate (as of 7.0.0) to flag the big files.
 | `ui/repository/AppRepository.kt` | Thin Hilt wrapper over `Api` + `Recommender`. |
 | `spotify/` module `Spotify.kt` (2.1k) | REST + GraphQL (persisted-query hashes `SpotifyHashProvider`), `SpotifyAuth` (TOTP token), `SpotifyCanvas`, `SpotiFlac`. KMP: shared code in `src/commonMain`, `SpotiFlac` + Android actuals in `src/jvmMain`, iOS actuals in `src/iosMain`. |
 | `data/api/SpotifySession.kt`, `SpotifyTokenProvider.kt`, `SpotifySync.kt`, `SpotifyTaste.kt` | `sp_dc` cookie, token minting, library sync, top-artist taste. |
-| `data/api/YouTubeLibrary.kt` | YT Music likes/subscriptions/history → unified library (hourly). |
+| `data/api/YouTubeLibrary.kt` | YT Music likes/subscriptions/history → unified library (every 3 h). |
 | `data/api/LibrarySyncWorker.kt` | WorkManager periodic (1 h, network required). |
 | `data/api/LyricsApi.kt`, `LyricTranslate.kt` | Spotify color-lyrics, LRCLIB fallback, translation. |
 | `data/api/Discover.kt` (`Mood`), `TrendingPlaylists.kt`, `BrowseTileImages.kt`, `ArtistPicker.kt`, `ProfileCache.kt`, `AccountActions.kt` | Home/Search content helpers. |
@@ -67,6 +67,7 @@ chain) using `engine/sources/*`, `Fusion`, `QueuePicker`, `Personalizer`, `Taste
 `Diversifier`, `Vibe`/`VibeStore` (LruCaches 8000/8000/4000), `SongMatcher`, `RecoDb`
 (SQLite). Home: `HomeMixes`, `AalapRadio` (`moodRadio`, `forMood`; Gym Freaks = `Mood.GYM` ranked by `GymFit`). Blend: `Blend`, `BlendScore`, `BlendSync`
 (Firestore REST via `FirestoreRest`, pull every 60 s while a Blend is on screen).
+Saved library (Google sign-in): `data/cloud/` (`CloudLibrary`, `LibraryMerge`, `GoogleSignIn`), see `docs/GOOGLE_SIGN_IN.md`.
 
 ## UI (`ui/`)
 - Navigation: `navigation/MyNavHost.kt` (430), `Routes.kt`, `MainBottomNavigation.kt`

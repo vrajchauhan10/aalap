@@ -39,21 +39,52 @@ final class Settings: ObservableObject {
     /// Keep the queue going with similar songs when it ends.
     @Published var autoplay: Bool { didSet { d.set(autoplay, forKey: "autoplay") } }
     @Published var checkUpdates: Bool { didSet { d.set(checkUpdates, forKey: "checkUpdates") } }
-    /// Only play downloaded songs (no data used, nothing looked up online).
     /// "system" (follow the phone), "light" (warm cream) or "dark" (deep indigo).
     @Published var theme: String { didSet { d.set(theme, forKey: "theme") } }
     var colorScheme: ColorScheme? { theme == "light" ? .light : theme == "dark" ? .dark : nil }
-    @Published var offlineMode: Bool { didSet { d.set(offlineMode, forKey: "offlineMode") } }
+    /// No internet right now (as on Android, there's no switch): only downloads play then. A
+    /// switch used to stay on by mistake and skip every song even with internet.
+    var offlineMode: Bool { !Connectivity.shared.online }
+    /// The backup sources (no login), on by default and switchable as on Android.
+    @Published var saavnOn: Bool { didSet { d.set(saavnOn, forKey: "saavnOn"); AalapCore.shared.saavnOn = saavnOn } }
+    /// Minimal Home (on by default, as on Android): three sections up front, the rest under "More for you".
+    @Published var minimalHome: Bool { didSet { d.set(minimalHome, forKey: "minimalHome") } }
+    @Published var gaanaOn: Bool { didSet { d.set(gaanaOn, forKey: "gaanaOn"); AalapCore.shared.gaanaOn = gaanaOn } }
+    /// Edit Home, as on Android (`HomeSections`): the sections' order and which are hidden. Aaj ka
+    /// Aalap stays first and can't be hidden. Keys and names match Android's.
+    @Published var homeOrder: [String] { didSet { d.set(homeOrder, forKey: "home.order") } }
+    @Published var homeHidden: Set<String> { didSet { d.set(Array(homeHidden), forKey: "home.hidden") } }
+    static let homeSections: [(key: String, name: String)] = [
+        ("recent", "Recently played"), ("mixes", "Made for you"), ("more", "More to explore"),
+    ]
+    func homeLabel(_ key: String) -> String { Self.homeSections.first { $0.key == key }?.name ?? key }
+    func resetHomeOrder() { homeOrder = Self.homeSections.map(\.key) }
 
     private init() {
-        d.register(defaults: ["quality": 320, "songVideos": true, "autoplay": true, "checkUpdates": true])
+        // Song videos start off, as on Android: the cover shows instead (and no video data is used).
+        // Earlier versions had them on, so that's switched off once; turning it back on sticks.
+        d.register(defaults: ["quality": 320, "songVideos": false, "autoplay": true, "checkUpdates": true, "saavnOn": true, "gaanaOn": true, "minimalHome": true])
+        if !d.bool(forKey: "songVideosDefaultOff") {
+            d.set(false, forKey: "songVideos")
+            d.set(true, forKey: "songVideosDefaultOff")
+        }
         quality = d.integer(forKey: "quality")
         songVideos = d.bool(forKey: "songVideos")
         autoplay = d.bool(forKey: "autoplay")
         checkUpdates = d.bool(forKey: "checkUpdates")
-        offlineMode = d.bool(forKey: "offlineMode")
+        d.removeObject(forKey: "offlineMode") // the old switch
+        saavnOn = d.bool(forKey: "saavnOn")
+        gaanaOn = d.bool(forKey: "gaanaOn")
+        minimalHome = d.bool(forKey: "minimalHome")
+        // A saved order keeps its sections; ones added in later versions go at the end.
+        let known = Self.homeSections.map(\.key)
+        let saved = (d.stringArray(forKey: "home.order") ?? []).filter { known.contains($0) }
+        homeOrder = saved + known.filter { !saved.contains($0) }
+        homeHidden = Set(d.stringArray(forKey: "home.hidden") ?? [])
         theme = d.string(forKey: "theme") ?? "dark"
         AalapCore.shared.maxKbps = Int32(quality)
+        AalapCore.shared.saavnOn = saavnOn
+        AalapCore.shared.gaanaOn = gaanaOn
     }
 }
 
@@ -107,7 +138,10 @@ final class Downloads: ObservableObject {
             .filter { FileManager.default.fileExists(atPath: file(for: $0.id).path) }
     }
 
-    private func file(for id: String) -> URL { folder.appendingPathComponent("\(id).m4a") }
+    /// Songs without a Spotify copy have ids like "aalap:123": the colon is swapped for a safe file name.
+    private func file(for id: String) -> URL {
+        folder.appendingPathComponent("\(id.replacingOccurrences(of: ":", with: "_")).m4a")
+    }
 
     func localURL(_ id: String) -> URL? {
         let f = file(for: id)
@@ -264,5 +298,78 @@ final class TrainerRunner {
             running = false
             if bg != .invalid { UIApplication.shared.endBackgroundTask(bg) }
         }
+    }
+}
+
+/// Your likes and Aalap playlists, kept on the iPhone with no account (as on Android). When you're logged in
+/// to Spotify a like is also sent there. The data lives in the shared core (`AalapLibrary`), in Android's format.
+@MainActor
+final class LibraryStore: ObservableObject {
+    static let shared = LibraryStore()
+    @Published private(set) var likes: [AalapTrack] = []
+    @Published private(set) var playlists: [AalapPlaylist] = []
+    private let lib = AalapLibrary.shared
+
+    private init() { reload() }
+
+    func reload() {
+        likes = lib.likes()
+        playlists = lib.playlists()
+    }
+
+    func isLiked(_ id: String) -> Bool { likes.contains { $0.id == id } }
+
+    /// Likes or unlikes [t] on the phone (and on Spotify when logged in); returns whether it's liked now.
+    @discardableResult
+    func setLiked(_ t: AalapTrack, _ liked: Bool, announce: Bool = true) -> Bool {
+        lib.setLiked(t: t, liked: liked)
+        reload()
+        if liked { LikeCelebration.shared.burst(playingSong: LikeCelebration.shared.playingId == t.id) }
+        if announce { Toaster.shared.show(liked ? "Added to Liked songs" : "Removed from Liked songs") }
+        if AalapCore.shared.isLoggedIn() {
+            Task { _ = try? await AalapCore.shared.setLiked(track: t, liked: liked) }
+        }
+        return liked
+    }
+
+    func toggleLike(_ t: AalapTrack) { setLiked(t, !isLiked(t.id)) }
+
+    @discardableResult
+    func create(_ name: String, with t: AalapTrack? = nil) -> String {
+        let id = lib.createPlaylist(name: name, first: t)
+        reload()
+        Toaster.shared.show(t == nil ? "Created \"\(name)\"" : "Added to \(name)")
+        return id
+    }
+
+    func add(_ t: AalapTrack, to p: AalapPlaylist) {
+        let added = lib.addToPlaylist(id: p.id, t: t)
+        reload()
+        Toaster.shared.show(added ? "Added to \(p.name)" : "Already in \(p.name)")
+    }
+
+    func remove(_ trackId: String, from id: String) { lib.removeFromPlaylist(id: id, trackId: trackId); reload() }
+    func move(in id: String, from: Int, to: Int) { lib.moveInPlaylist(id: id, from: Int32(from), to: Int32(to)); reload() }
+    func rename(_ id: String, to name: String) { lib.renamePlaylist(id: id, name: name); reload() }
+    func delete(_ id: String) { lib.deletePlaylist(id: id); reload() }
+    func playlist(_ id: String) -> AalapPlaylist? { playlists.first { $0.id == id } }
+}
+
+
+
+/// Whether the phone has internet, from iOS's own network monitor: it says when the connection
+/// changes, so nothing is checked on a timer. Counts as online until iOS first says otherwise.
+@MainActor
+final class Connectivity: ObservableObject {
+    static let shared = Connectivity()
+    @Published private(set) var online = true
+    private let monitor = NWPathMonitor()
+
+    private init() {
+        monitor.pathUpdateHandler = { path in
+            let up = path.status == .satisfied
+            DispatchQueue.main.async { MainActor.assumeIsolated { if Connectivity.shared.online != up { Connectivity.shared.online = up } } }
+        }
+        monitor.start(queue: DispatchQueue(label: "aalap.network"))
     }
 }

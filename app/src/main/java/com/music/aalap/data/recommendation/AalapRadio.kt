@@ -60,7 +60,7 @@ object AalapRadio {
         val pace = RecentPace.target(context)
         val favVibes = if (pace != null) VibeStore.vibes(context, favSongs.values) else emptyMap()
         val favScored = favSongs.values.map { s ->
-            s to (0.6 * (profile.songAffinity[s.id] ?: 0.0) + 0.4 * profile.taste(s.info, s.id) -
+            s to (0.6 * (profile.songAffinity[s.id] ?: 0.0) + 0.4 * profile.taste(s.info, s.id, songLanguage = VibeStore.language(context, s)) -
                 (if (s.id in profile.recentIds) 0.3 else 0.0) +
                 (if (pace != null) 0.2 * (Pace.closeness(pace, favVibes[s.id] ?: Vibe.UNKNOWN) - 0.5) else 0.0))
         }.sortedByDescending { it.second }.take(60).toMutableList()
@@ -92,7 +92,8 @@ object AalapRadio {
             if (n < fresh.size) out += fresh[n++]
             if ((out.size % 5 == 0 || out.size == before) && r < redModels.size) out += redModels[r++]
         }
-        return Diversifier.spreadArtists(com.music.aalap.data.recommendation.engine.MixClean.songs(out.distinctBy { it.id }).take(size)) { it.singer }
+        return Diversifier.spreadArtists(com.music.aalap.data.recommendation.engine.MixClean.songs(
+            com.music.aalap.data.recommendation.engine.Feedback.keep(context, out.distinctBy { it.id })).take(size)) { it.singer }
     }
 
     /** A mood station: the mood's songs ranked for you, in a new order every time. */

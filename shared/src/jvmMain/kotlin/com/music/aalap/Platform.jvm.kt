@@ -11,18 +11,6 @@ actual class StringCache<V : Any> actual constructor() {
     actual fun clear() = map.clear()
 }
 
-actual fun desEcbDecrypt(key: ByteArray, data: ByteArray): ByteArray =
-    javax.crypto.Cipher.getInstance("DES/ECB/PKCS5Padding").run {
-        init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "DES"))
-        doFinal(data)
-    }
-
-actual fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
-    javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding").run {
-        init(javax.crypto.Cipher.DECRYPT_MODE, javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.IvParameterSpec(iv))
-        doFinal(data)
-    }
-
 actual fun nowMs(): Long = System.currentTimeMillis()
 
 actual class Lock actual constructor() {

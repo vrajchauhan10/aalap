@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,8 +73,8 @@ fun MoodScreen(navController: NavController, moodName: String) {
 
     fun play(list: List<SongsModel>, index: Int) {
         if (list.isEmpty()) return
-        playerViewModel.updateQueue(list)
-        playerViewModel.playSongAt(list, index, context)
+        // Started as a list, like voice does: choosing the song that's already loaded (paused) did nothing.
+        playerViewModel.playAll(list, mood.label, context, index)
     }
 
     LazyColumn(
@@ -87,7 +88,7 @@ fun MoodScreen(navController: NavController, moodName: String) {
                 Modifier
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(top, bottom, AppBackground)))
-                    .statusBarsPadding()
+                    .statusBarsSteady()
                     .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)
             ) {
                 Icon(

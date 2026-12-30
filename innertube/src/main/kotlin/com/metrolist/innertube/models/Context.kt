@@ -21,6 +21,8 @@ data class Context(
         val gl: String,
         val hl: String,
         val visitorData: String?,
+        /** Only for clients that need it (Vision Pro: without it the audio stops part-way). Left out when null. */
+        val userAgent: String? = null,
     )
 
     @Serializable

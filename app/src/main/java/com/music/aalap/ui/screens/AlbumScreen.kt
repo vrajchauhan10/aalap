@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -132,7 +133,7 @@ fun AlbumScreen(navController: NavController, albumName: String, artist: String 
         if (com.music.aalap.data.local.OfflineLists.noInternet) androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             com.music.aalap.ui.components.OfflineNote(
                 "No internet: showing the songs from here you've downloaded.",
-                Modifier.align(androidx.compose.ui.Alignment.TopCenter).then(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)).padding(top = 52.dp),
+                Modifier.align(androidx.compose.ui.Alignment.TopCenter).statusBarsSteady().padding(top = 52.dp),
             )
         }
     }

@@ -24,6 +24,8 @@ data class YouTubeClient(
     val useWebPoTokens: Boolean = false,
     /** Browser origin; native clients deliberately send neither Origin nor Referer. */
     val origin: String? = null,
+    /** Sends [userAgent] inside the request too (the Vision Pro player needs it). */
+    val userAgentInContext: Boolean = false,
 ) {
     val referer: String? get() = origin?.let { "$it/" }
     val usesMusicHost: Boolean get() = origin == ORIGIN_YOUTUBE_MUSIC
@@ -46,7 +48,8 @@ data class YouTubeClient(
             androidSdkVersion = androidSdkVersion,
             gl = locale.gl,
             hl = locale.hl,
-            visitorData = visitorData
+            visitorData = visitorData,
+            userAgent = if (userAgentInContext) userAgent else null,
         ),
         user = Context.User(
             onBehalfOfUser = if (loginSupported) dataSyncId else null
@@ -114,6 +117,26 @@ data class YouTubeClient(
             isEmbedded = true,
         )
 
+        /**
+         * Apple Vision Pro's YouTube player: plain m4a links that download in full with no PO token
+         * and no player JavaScript. Probed 2026-12-23 on three songs, every part of each file came
+         * back (206), while ANDROID_MUSIC / ANDROID_VR answered LOGIN_REQUIRED and IOS 20.x links
+         * stopped after the first megabyte (403). The iPhone app uses the same player.
+         */
+        val VISIONOS = YouTubeClient(
+            clientName = "VISIONOS",
+            clientVersion = "1.02",
+            clientId = "101",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+            osName = "visionOS",
+            osVersion = "26.5.23O471",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice17,1",
+            friendlyName = "Vision Pro",
+            origin = "https://www.youtube.com",
+            userAgentInContext = true,
+        )
+
         val IOS = YouTubeClient(
             clientName = "IOS",
             clientVersion = "21.26.4",
@@ -170,6 +193,7 @@ data class YouTubeClient(
                 name == "ANDROID_MUSIC" -> ANDROID_MUSIC
                 name == "ANDROID_VR" -> if (version == ANDROID_VR_1_43_32.clientVersion) ANDROID_VR_1_43_32 else ANDROID_VR_1_65_10
                 name.startsWith("ANDROID") -> MOBILE
+                name == "VISIONOS" -> VISIONOS
                 name.startsWith("IOS") -> if (version == IOS_RECENT.clientVersion) IOS_RECENT else IOS
                 name.startsWith("TVHTML5") -> TVHTML5
                 name == "WEB_REMIX" -> WEB_REMIX
@@ -280,23 +304,6 @@ data class YouTubeClient(
             friendlyName = "Android Studio",
             loginSupported = true,
             useSignatureTimestamp = true
-        )
-
-        /**
-         * Internal YT client for an unreleased YT client. May stop working at any time.
-         */
-        val VISIONOS = YouTubeClient(
-            clientName = "VISIONOS",
-            clientVersion = "0.1",
-            clientId = "101",
-            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-            osName = "visionOS",
-            osVersion = "1.3.21O771",
-            deviceMake = "Apple",
-            deviceModel = "RealityDevice14,1",
-            friendlyName = "visionOS",
-            loginSupported = false,
-            useSignatureTimestamp = false
         )
 
         /**

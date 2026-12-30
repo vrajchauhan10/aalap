@@ -132,6 +132,10 @@ data class Features(
     val modelSteer: Double = 0.0,
     /** How its key follows the current song's ([Harmony.flow], 0..1), when both are known. */
     val harmony: Double? = null,
+    /** How close its artists are to the artist of the song you started, 0..1 ([ArtistLinks]). */
+    val artistClose: Double = 0.0,
+    /** Plays of its main artist in the last 12 hours (0 for the artist you started this queue with). */
+    val artistToday: Int = 0,
 )
 
 /**
@@ -217,6 +221,8 @@ object QueuePicker {
     const val MODEL_CTX = 0.05
     const val MODEL_STEER = 0.10
     const val HARMONY = 0.06
+    /** Artists who belong with the one you started: about as much as your own habits. */
+    const val ARTIST_CLOSE = 0.08
 
     fun score(f: Features, session: Session, isNew: Boolean, state: PickState, targets: Targets): Scored {
         val w = if (isNew) Weights.NEW else Weights.ESTABLISHED
@@ -237,6 +243,8 @@ object QueuePicker {
         // In a key that flows from the song before (as DJs mix), a little higher; a clash a little lower.
         f.harmony?.let { h -> s += HARMONY * (h - 0.5); if (h >= 0.85) tags += "in-key" }
 
+        if (f.artistClose > 0) { s += ARTIST_CLOSE * f.artistClose; if (f.artistClose >= 0.4) tags += "artist-close" }
+
         // A song clearly off the session's feel needs a lot to get in.
         if (session.vibe.known && f.vibe.known) when {
             feel < 0.45 -> { s *= 0.45; tags += "off-feel" }
@@ -248,6 +256,7 @@ object QueuePicker {
             if (artist in session.skippedArtists) { s *= 0.25; tags += "skipped-artist" }
             val lately = state.recentArtists.take(6).count { it == artist }
             if (lately >= 2) { s *= 0.35; tags += "artist-tired" } else if (lately == 1) { s *= 0.7; tags += "artist-again" }
+            Affinity.tired(f.artistToday).let { if (it < 1.0) { s *= it; tags += "artist-all-day" } }
         }
 
         if (state.picks > 0 || targets.familiar > 0) {
@@ -305,8 +314,9 @@ object QueuePicker {
             else {
                 val have = if (state.picks == 0) 0.0 else (state.languages[f.language] ?: 0).toDouble() / state.picks
                 // The further a language is behind its share, the harder it pulls.
-                if (have < want) { s += 0.08 + 0.4 * (want - have); tags += "language-mix" }
-                else if (have > want + 0.1) { s *= 0.8; tags += "language-full" }
+                // Behind its share it pulls harder, over it it steps back sooner: 60/40 came out 44/46.
+                if (have < want) { s += 0.1 + 0.7 * (want - have); tags += "language-mix" }
+                else if (have > want + 0.05) { s *= 0.7; tags += "language-full" }
             }
         }
 

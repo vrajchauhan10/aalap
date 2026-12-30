@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.rotate
 import com.music.aalap.ui.components.pressSquish
@@ -337,6 +339,37 @@ fun PlayerScreen(navController: NavController) {
                 )
             )
     ) {
+        if (canvasUrl == null) {
+            // Tinted glass behind the player: the cover itself, tiny and blurred (a 64 px copy, so
+            // it costs almost nothing), under a wash of the cover's colour that deepens downward
+            // so the buttons stay readable. Blur needs Android 12; older phones get the soft
+            // stretched copy alone, which still reads as a blur.
+            GlideImage(
+                model = songCoverUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                requestBuilderTransform = { it.override(64, 64) },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 0.7f }
+                    .then(if (android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(56.dp) else Modifier),
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to shownColor.copy(alpha = 0.35f),
+                            0.45f to androidx.compose.ui.graphics.lerp(shownColor, com.music.aalap.ui.theme.ImmersiveBackground, 0.6f).copy(alpha = 0.6f),
+                            0.85f to com.music.aalap.ui.theme.ImmersiveBackground.copy(alpha = 0.88f),
+                            // Solid at the very bottom: some phones (vivo) stop this window ~200 px
+                            // short and show the plain ImmersiveBackground cover below it; matching
+                            // it here leaves no visible edge.
+                            1f to com.music.aalap.ui.theme.ImmersiveBackground,
+                        )
+                    )
+            )
+        }
         if (canvasUrl != null) {
             // Spotify Canvas: the looping video fills the whole now-playing screen
             // edge-to-edge behind the controls (the "immersive" treatment), with a
@@ -435,9 +468,10 @@ fun PlayerScreen(navController: NavController) {
                             .padding(20.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .alpha(if (canvasUrl != null) 0f else 1f),
-                        model = com.music.aalap.data.api.Covers.hd(songCoverUri),
+                        model = com.music.aalap.data.api.Covers.full(songCoverUri),
                         contentScale = ContentScale.Crop,
-                        contentDescription = "")
+                        contentDescription = "",
+                        requestBuilderTransform = { fullCover(it, songCoverUri) })
                 } else {
                     HorizontalPager(
                         state = artworkPagerState,
@@ -451,9 +485,10 @@ fun PlayerScreen(navController: NavController) {
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .alpha(if (canvasUrl != null) 0f else 1f),
-                            model = com.music.aalap.data.api.Covers.hd(queueSongs.getOrNull(page)?.coverUri ?: songCoverUri),
+                            model = com.music.aalap.data.api.Covers.full(queueSongs.getOrNull(page)?.coverUri ?: songCoverUri),
                             contentScale = ContentScale.Crop,
-                            contentDescription = "")
+                            contentDescription = "",
+                            requestBuilderTransform = { fullCover(it, queueSongs.getOrNull(page)?.coverUri ?: songCoverUri) })
                     }
                 }
                 com.music.aalap.ui.components.HeartBloomLayer(bloom, Modifier.matchParentSize())
@@ -484,30 +519,35 @@ fun PlayerScreen(navController: NavController) {
                 PlayerFull(songPlayingState, playerViewModel, context, isLiked, shuffle, repeat, queueSongs)
             }
 
-            // Steer what plays next: calmer, more energy, same vibe, something new (songs only:
-            // after a podcast episode comes the next episode).
-            if (queueSongs.firstOrNull { it.id == songId }?.url?.startsWith("episode:") != true) SteerRow(playerViewModel, context)
-            // The three things people open the ⋮ menu for most, one tap away.
-            PlayerQuickActions(
-                song = queueSongs.firstOrNull { it.id == songId },
-                singer = songSinger,
-                navController = navController,
-                playerViewModel = playerViewModel,
-                context = context,
-                isLiked = isLiked,
-            )
-            // Spotify-style bottom row: current audio device (Connect) on the left,
-            // share + queue on the right.
+            // Minimal front: cover, title, bar, buttons, and the device / share / queue row. The steer
+            // buttons and quick actions are one short scroll down, above the lyrics.
             PlayerConnectRow(
                 navController = navController,
                 context = context,
                 currentTrack = queueSongs.firstOrNull { it.id == playerViewModel.currentSongId.value },
             )
-            // The maker's mark, bottom-right.
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 0.dp, end = 26.dp), contentAlignment = Alignment.CenterEnd) { com.music.aalap.ui.components.Signature(size = 12f) }
+            Spacer(Modifier.height(6.dp))
 
             //PlayerEndInfo()
         }
+        }
+        item {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
+                // Steer what plays next: calmer, more energy, same vibe, something new (songs only:
+                // after a podcast episode comes the next episode).
+                if (queueSongs.firstOrNull { it.id == songId }?.url?.startsWith("episode:") != true) SteerRow(playerViewModel, context)
+                // The three things people open the ⋮ menu for most, one tap away.
+                PlayerQuickActions(
+                    song = queueSongs.firstOrNull { it.id == songId },
+                    singer = songSinger,
+                    navController = navController,
+                    playerViewModel = playerViewModel,
+                    context = context,
+                    isLiked = isLiked,
+                )
+                // The maker's mark, bottom-right.
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 0.dp, end = 26.dp), contentAlignment = Alignment.CenterEnd) { com.music.aalap.ui.components.Signature(size = 12f) }
+            }
         }
         item {
             InlineLyrics(
@@ -1056,23 +1096,12 @@ private fun RepeatButton(playerViewModel: PlayerViewModel, context: Context) {
 
 
 /**
- * Shares a story-sized "now listening" image card plus the Spotify link. The menu it came
- * from closes at once ([onDone]); the card is made in the background ([com.music.aalap.ui.share.ShareTask]).
+ * Opens "Share to your story" for a song: its picture card, or a short video of its moving
+ * cover, sent to Instagram, Snapchat, WhatsApp or any app with no link (see
+ * [com.music.aalap.ui.share.StoryShare]). The menu it came from closes at once ([onDone]).
  */
-fun shareSongCard(context: Context, track: SongsModel?, onDone: () -> Unit = {}) {
-    val title = track?.title.orEmpty()
-    val artist = track?.singer.orEmpty()
-    // One message for everyone: its links open on Android and iPhone alike.
-    val message = com.music.aalap.ui.share.ShareMessage.forSong(title, artist, track?.spotifyTrackId.orEmpty())
-    com.music.aalap.ui.share.ShareTask.run(context, "the song") { app ->
-        val card = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val art = runCatching {
-                com.bumptech.glide.Glide.with(app).asBitmap().load(track?.coverUri.orEmpty()).submit(900, 900).get()
-            }.getOrNull()
-            com.music.aalap.ui.share.ShareCards.songCard(app, art, title, artist)
-        }
-        com.music.aalap.ui.share.ShareCards.share(app, card, "aalap-song", message)
-    }
+fun shareSongCard(@Suppress("UNUSED_PARAMETER") context: Context, track: SongsModel?, onDone: () -> Unit = {}) {
+    com.music.aalap.ui.share.StoryShare.open(track)
     onDone()
 }
 
@@ -1603,6 +1632,23 @@ fun PlayerMenuRow(
     }
 }
 /**
+ * The player's cover at full size (1500 px on Spotify): the usual 640 px picture shows at once
+ * (usually already loaded by the lists) and stays if the big copy is missing, so the cover never
+ * blanks while the sharp one loads.
+ */
+private fun fullCover(
+    b: com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable>,
+    cover: String,
+): com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> {
+    val hd = com.music.aalap.data.api.Covers.hd(cover)
+    if (hd == com.music.aalap.data.api.Covers.full(cover)) return b
+    // Copies made first: thumbnail() changes the builder it's called on.
+    val small = b.clone().load(hd)
+    val backup = b.clone().load(hd)
+    return b.thumbnail(small).error(backup)
+}
+
+/**
  * Plays a Spotify Canvas clip: a short, muted, looping video filling the
  * now-playing background. Uses a dedicated ExoPlayer (separate from the audio
  * engine) released when the composable leaves. Falls back to nothing if the URL fails.
@@ -1649,14 +1695,15 @@ private fun CanvasVideo(url: String, synced: Boolean = false, onFail: () -> Unit
     val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
     // A music video stays in step with the song: same position (within a second), and
     // paused when the song is.
-    if (synced) LaunchedEffect(exo) {
+    // Only while on screen: it kept checking in the background, where the video is paused anyway.
+    if (synced) LaunchedEffect(exo, lifecycle) { lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
         while (true) {
             val songPos = SongPlayer.exoPlayer?.currentPosition ?: 0L
             if (exo.playbackState == androidx.media3.common.Player.STATE_READY && kotlin.math.abs(exo.currentPosition - songPos) > 1_000) exo.seekTo(songPos)
             exo.playWhenReady = SongPlayer.isPlaying() && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
             kotlinx.coroutines.delay(700)
         }
-    }
+    } }
     androidx.compose.runtime.DisposableEffect(url, lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, _ ->
             exo.playWhenReady = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)

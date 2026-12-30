@@ -18,7 +18,7 @@ REPO=vrajchauhan10/aalap
 echo "Aalap iOS $VERSION ($BUILD)"
 
 echo "Running shared tests (JVM + Apple native)…"
-./gradlew -q :shared:jvmTest :shared:macosArm64Test :spotify:jvmTest :spotify:macosArm64Test
+./gradlew -q :shared:jvmTest :shared:macosArm64Test :ios-core:macosArm64Test :spotify:jvmTest :spotify:macosArm64Test
 
 WORK=$(mktemp -d)
 xcodebuild -project iosApp/Aalap.xcodeproj -scheme Aalap -configuration Release \

@@ -2,6 +2,9 @@
 
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
+import com.music.aalap.ui.theme.aalapBackdrop
 import com.music.aalap.ui.components.pressSquish
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
@@ -103,12 +106,12 @@ fun HomeScreen(navController: NavController){
         onDispose { lifecycle.removeObserver(observer) }
     }
     Surface(
-        // Same colour as the page, so pulling down never reveals a differently tinted band.
-        color = AppBackground,
+        // The glow fills the whole page, so pulling down never reveals a differently tinted band.
+        color = Color.Transparent,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(AppBackground.toArgb()))
-            .statusBarsPadding()
+            .aalapBackdrop()
+            .statusBarsSteady()
     ) {
         // Aalap's pull-to-refresh (same on every screen); double-tapping Home triggers it too.
         com.music.aalap.ui.components.AalapRefresh(
@@ -203,6 +206,8 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel) {
     fun show(key: String) = com.music.aalap.data.preferences.HomeSections.shows(key)
     var editHome by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     if (editHome) com.music.aalap.ui.components.HomeSectionsDialog { editHome = false }
+    // "More for you" opened: stays open until Aalap is closed.
+    var showAllHome by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     androidx.compose.runtime.LaunchedEffect(Unit) {
         com.music.aalap.ui.navigation.HomeTabEvents.refresh.collect { listState.animateScrollToItem(0) }
@@ -210,9 +215,7 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel) {
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = com.music.aalap.ui.components.BottomClearance),
-        modifier = Modifier
-            .fillMaxSize()
-            .background(com.music.aalap.ui.theme.AppBackground)
+        modifier = Modifier.fillMaxSize()
     ) {
         item { BounceIn(0, gen) { HomeHeaderRow(navController) } }
         item { GenuineWarning() }
@@ -223,8 +226,13 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel) {
         // in "Edit Home" (each can be hidden there too). After a refresh, every section drops in
         // one after another, top to bottom.
         item { BounceIn(1, gen) { com.music.aalap.ui.components.TodayPlaylistSection(today) { navController.navigate(com.music.aalap.ui.navigation.Routes.Today.route) } } }
+        // Minimal Home: the first few sections, then "More for you" opens the rest in place.
+        var shownCount = 0
+        val minimalCut = com.music.aalap.data.preferences.HomeSections.minimal && !showAllHome
         com.music.aalap.data.preferences.HomeSections.order.forEachIndexed { pos, key ->
             if (!show(key)) return@forEachIndexed
+            if (minimalCut && shownCount >= com.music.aalap.data.preferences.HomeSections.MINIMAL_COUNT) return@forEachIndexed
+            if (key != "recent" || recent.isNotEmpty()) if (key != "jump" || jump.isNotEmpty()) shownCount++
             val step = 2 + pos
             when (key) {
                 "recent" -> if (recent.isNotEmpty()) item(key = "recent") { BounceIn(step, gen) { SongTileRow("Recently played", recent) } }
@@ -238,6 +246,21 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel) {
                 "artistRadios" -> item(key = "artistRadios") { BounceIn(step, gen) { ArtistRadiosSection(stations) } }
                 "releases" -> item(key = "releases") { BounceIn(step, gen) { NewReleasesSection(navController, releases, radar) } }
                 "more" -> items(carousels.size) { i -> BounceIn(step + i, gen) { HomeFeedSection(navController, carousels[i]) } }
+            }
+        }
+        if (minimalCut) item(key = "more-for-you") {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 22.dp), contentAlignment = Alignment.Center) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .glass(RoundedCornerShape(50))
+                        .clickable { showAllHome = true }
+                        .padding(horizontal = 22.dp, vertical = 12.dp),
+                ) {
+                    Text("More for you", color = com.music.aalap.ui.theme.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(8.dp))
+                    Text("⌄", color = com.music.aalap.ui.theme.Saffron, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         item {
@@ -350,8 +373,7 @@ private fun HomeHeaderRow(navController: NavController) {
             modifier = Modifier
                 .padding(end = 10.dp)
                 .size(44.dp)
-                .clip(CircleShape)
-                .background(com.music.aalap.ui.theme.SurfaceHigh)
+                .glass(CircleShape)
                 .clickable { com.music.aalap.di.VoiceAsk.start() },
         ) {
             androidx.compose.material3.Icon(
@@ -431,8 +453,7 @@ private fun HomeChip(icon: androidx.compose.ui.graphics.painter.Painter, label: 
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .then(Modifier.pressSquish(0.94f))
-            .clip(RoundedCornerShape(14.dp))
-            .background(com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
@@ -542,8 +563,7 @@ private fun ContinueCard() {
         modifier = Modifier
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(18.dp))
             .clickable {
                 used = true
                 com.music.aalap.di.SongPlayer.play()
@@ -1259,8 +1279,8 @@ private fun OfflineAction(label: String, filled: Boolean = false, onClick: () ->
         fontSize = 14.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (filled) com.music.aalap.ui.theme.Saffron else com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(50))
+            .background(if (filled) com.music.aalap.ui.theme.Saffron else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
     )
@@ -1280,9 +1300,7 @@ private fun MoodRow(navController: NavController) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(com.music.aalap.ui.theme.Surface)
-                    .border(1.dp, com.music.aalap.ui.theme.Hairline, RoundedCornerShape(50))
+                    .glass(RoundedCornerShape(50))
                     .clickable { navController.navigate("mood/${mood.name}") }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
@@ -1312,9 +1330,7 @@ private fun ChartsRow(navController: NavController) {
             Column(
                 modifier = Modifier
                     .size(width = 148.dp, height = 132.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(com.music.aalap.ui.theme.Surface)
-                    .border(1.dp, com.music.aalap.ui.theme.Hairline, RoundedCornerShape(20.dp))
+                    .glass(RoundedCornerShape(20.dp))
                     .clickable { navController.navigate(playlistRoute(chart.id, chart.title)) },
             ) {
                 Box(Modifier.fillMaxWidth().height(4.dp).background(accent))

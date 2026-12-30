@@ -1,5 +1,32 @@
 # Performance baseline
 
+## Update 2026-12-15: larger training (unreleased, not yet measured)
+- Growth rounds: on Wi-Fi only, every 6 h until 60,000 songs, your languages only: up to ~290 playlist
+  reads per language per round, one at a time with pauses. Database ~10 MB → ~50 MB at the target.
+  Measure network, CPU and battery of one round on a phone before release.
+
+## Update 2026-12-13 (unreleased; from code reading and tests)
+Where this disagrees with the older text below, this is right.
+- **Playback watcher** (`SongPlayer.startPositionWatch`, `WatchPace`): with the app off screen it
+  rests up to 10 s until 45 s before a song's end (was every 1 s, plus a position write every 4 s).
+  4-minute song: 297 → 122 wake-ups (counted in `WatchPaceTest`). Seeks, speed and song changes wake it.
+- **Widgets**: the large widget gets a small progress-only update once a second while playing with
+  the screen on (was the whole widget with its cover, twice a second, for every widget). Screen
+  on/off comes from a broadcast, not polling. It already stopped while paused.
+- **Library sync**: every 3 h and not on a low battery (was hourly); one retry, and none at all
+  with no account connected.
+- `SyncedVideo` and the Home window check no longer work in the background; `DownloadsScreen`
+  looks once a second while downloading, every 2 s otherwise (was 400 ms).
+- Already fixed earlier: `updateQueue` registers only new songs; registries are capped.
+- After, release build on the vivo V2648, screen off, one steady minute (/proc ticks): 834 ticks = about
+  14% of one core, of which Aalap's main thread 10. Nearly all the rest is audio decoding in software
+  (`MediaCodec_loop` 337, ExoPlayer threads 320): offload wasn't in use (USB, volume 0). Why not is the
+  next thing to check. No "before" reading of this kind, so no saving is claimed.
+- Open: in that run playback paused once by itself at 3:35 (23:46:42), with no audio-focus loss or crash
+  logged. Cause not found; not seen again in the minutes after.
+- One reading before these changes (vivo V2648, 9.9.0, batterystats since last charge, ~20.6 h on
+  battery): Aalap 88.8 mAh, of which 62.6 in the playback service over 1 h 55 min. Use it to compare.
+
 Status as of 7.0.0 (build 68), from code reading on 2026-10-31. **No new measurements were
 taken during onboarding.** Figures below marked "changelog" are the author's own on-device
 release-build measurements recorded in `CHANGELOG.md`; they have not been re-verified.

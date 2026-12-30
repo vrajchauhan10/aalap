@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -103,14 +104,13 @@ fun AalapSearchBar(
         }
     }
     // A slimmer, lighter pill: 46 dp tall with smaller text, so it doesn't look crammed.
-    Box(Modifier.fillMaxWidth().background(AppBackground).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(46.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Surface)
+                .glass(RoundedCornerShape(50))
                 .border(if (focused) 1.5.dp else 1.dp, if (focused) Saffron else Hairline, RoundedCornerShape(50))
                 .padding(horizontal = 16.dp),
         ) {
@@ -132,7 +132,7 @@ fun AalapSearchBar(
             if (text.isNotEmpty()) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(24.dp).clip(CircleShape).background(SurfaceHigh).clickable { onTextChange("") },
+                    modifier = Modifier.size(24.dp).glass(CircleShape).clickable { onTextChange("") },
                 ) { Icon(Icons.Default.Close, contentDescription = "Clear", tint = TextPrimary, modifier = Modifier.size(14.dp)) }
             }
         }
@@ -147,7 +147,7 @@ fun SearchFilterChips(selected: SearchFilter, available: Set<SearchFilter>, onSe
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 16.dp),
-        modifier = Modifier.background(AppBackground).padding(bottom = 6.dp),
+        modifier = Modifier.padding(bottom = 6.dp),
     ) {
         // Podcasts always has its chip, like Songs, Artists and Albums.
         val list = SearchFilter.entries.filter { it == SearchFilter.ALL || it == SearchFilter.PODCASTS || it in available }
@@ -159,8 +159,8 @@ fun SearchFilterChips(selected: SearchFilter, available: Set<SearchFilter>, onSe
                 color = if (on) com.music.aalap.ui.theme.OnSaffron else TextPrimary,
                 fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (on) Saffron else Surface)
+                    .glass(RoundedCornerShape(50))
+                    .background(if (on) Saffron else androidx.compose.ui.graphics.Color.Transparent)
                     .border(1.dp, if (on) Saffron else Hairline, RoundedCornerShape(50))
                     .clickable { onSelect(f) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -218,9 +218,7 @@ fun SearchExplore(navController: NavController, refreshKey: Int = 0, onQuickSear
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Surface)
-                            .border(1.dp, Hairline, RoundedCornerShape(50))
+                            .glass(RoundedCornerShape(50))
                             .clickable { onQuickSearch(t.query) }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {

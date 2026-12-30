@@ -22,6 +22,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.launch
@@ -47,6 +50,13 @@ object SheetCover {
     val shown = androidx.compose.runtime.derivedStateOf { open.intValue > 0 }
     /** The colour at the bottom of the open sheet: the player's by default, the queue's while it's open. */
     val color = androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.Color?>(null)
+    /** How far each open sheet is up (0 down … 1 fully open); the tab bar sinks out of sight by
+     *  the largest, in step with the player rising, and comes back as it goes down. */
+    val rising = androidx.compose.runtime.mutableStateMapOf<Any, Float>()
+    /** Read only while placing the tab bar, so the movement re-places it without rebuilding it. */
+    val rise: Float get() = rising.values.maxOrNull() ?: 0f
+    /** Where the mini player is on the screen (null when it isn't showing): the player grows out of it. */
+    @Volatile var miniOnScreen: androidx.compose.ui.geometry.Rect? = null
 }
 
 /**
@@ -55,7 +65,13 @@ object SheetCover {
  * away, so the page beneath is already there: no rebuild, no pause.
  */
 @Composable
-fun SheetLayer(onClosed: () -> Unit, content: @Composable () -> Unit) {
+fun SheetLayer(onClosed: () -> Unit, growFromMini: Boolean = false, content: @Composable () -> Unit) {
+    // This layer is its own window over the app, so "Share to your story" opens from here when
+    // it's the top layer (from the app's root it opened underneath the player, out of sight).
+    com.music.aalap.ui.share.StoryShareHost(layer = true)
+    // The mini player's box when this opened: the player grows out of it and shrinks back into it.
+    val from = remember { if (growFromMini) SheetCover.miniOnScreen else null }
+    val origin = remember { FloatArray(2) }
     val view = LocalView.current
     // A see-through, full-screen window with no dimming and no system animation:
     // the motion is all drawn here.
@@ -91,14 +107,19 @@ fun SheetLayer(onClosed: () -> Unit, content: @Composable () -> Unit) {
     val counted = remember { booleanArrayOf(false) }
     val uncount = { if (counted[0]) { counted[0] = false; SheetCover.open.intValue = (SheetCover.open.intValue - 1).coerceAtLeast(0) } }
     LaunchedEffect(Unit) {
-        down.animateTo(0f, tween(380, easing = SheetEasing))
+        down.animateTo(0f, tween(if (from != null) 420 else 380, easing = SheetEasing))
         if (!closing[0] && !counted[0]) { counted[0] = true; SheetCover.open.intValue += 1 }
     }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { uncount() } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { uncount(); SheetCover.rising.remove(down) } }
+    // Only during the ~0.4 s movement (it stops once the sheet settles).
+    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { 1f - down.value }.collect { SheetCover.rising[down] = it } }
     // Light status-bar icons over the player (dark artwork and video); once it's away, the
     // page's own: this window stays on top, and its light icons put a grey band over the
     // cream page on the light theme.
-    val open by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { down.value < 0.5f } }
+    // Closing brings the clock bar back at once, while the player still covers the page: the page
+    // moves down by the bar's height when it returns, and it used to do that in view.
+    val leaving = remember { androidx.compose.runtime.mutableStateOf(false) }
+    val open by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { down.value < 0.5f && !leaving.value } }
     val lightPage = com.music.aalap.ui.theme.AalapPalette.isLight
     LaunchedEffect(open, lightPage) {
         (view.parent as? DialogWindowProvider)?.window?.let { w ->
@@ -116,16 +137,50 @@ fun SheetLayer(onClosed: () -> Unit, content: @Composable () -> Unit) {
     val close: () -> Unit = {
         if (!closing[0]) {
             closing[0] = true
+            leaving.value = true
             uncount() // the page shows again as the sheet slides down (unless another sheet is under it)
             scope.launch {
-                down.animateTo(1f, tween(300, easing = SheetEasing))
+                down.animateTo(1f, tween(if (from != null) 360 else 300, easing = SheetEasing))
                 onClosed()
             }
         }
     }
     BackHandler(onBack = close)
+    val miniCorner = with(LocalDensity.current) { 22.dp.toPx() }
     CompositionLocalProvider(LocalCloseSheet provides close) {
-        Box(
+        if (from != null) Box(
+            Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { val at = IntArray(2).also { view.getLocationOnScreen(it) }; origin[0] = at[0].toFloat(); origin[1] = at[1].toFloat() }
+                // Container transform: the box goes from the mini player's place, size and rounded
+                // corners to the full screen; the player fades in inside it as it grows. Only the
+                // layer moves (no re-layout), for the ~400 ms it takes.
+                .graphicsLayer {
+                    val d = down.value
+                    val w = lerp(size.width, from.width, d)
+                    val h = lerp(size.height, from.height, d)
+                    val s = (w / size.width).coerceAtLeast(0.01f)
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = s; scaleY = s
+                    translationX = lerp(0f, from.left - origin[0], d)
+                    translationY = lerp(0f, from.top - origin[1], d)
+                    val clipH = h / s
+                    val r = miniCorner * d / s
+                    shape = object : androidx.compose.ui.graphics.Shape {
+                        override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density) =
+                            androidx.compose.ui.graphics.Outline.Rounded(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, clipH, androidx.compose.ui.geometry.CornerRadius(r)))
+                    }
+                    clip = true
+                },
+        ) {
+            // The box itself, in the cover's colour, shows first; the player fades in over it.
+            Box(Modifier.matchParentSize().drawBehind {
+                val d = down.value
+                val c = androidx.compose.ui.graphics.lerp(com.music.aalap.ui.theme.ImmersiveBackground, com.music.aalap.ui.theme.BackdropTint.color.value, 0.45f)
+                drawRect(c.copy(alpha = ((1f - d) / 0.12f).coerceIn(0f, 1f)))
+            })
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((0.85f - down.value) / 0.6f).coerceIn(0f, 1f) }) { content() }
+        } else Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {

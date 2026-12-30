@@ -53,6 +53,18 @@ fun HomeSectionsSetting() {
     var offset by remember { mutableFloatStateOf(0f) }
     val view = androidx.compose.ui.platform.LocalView.current
     Column {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text("Minimal Home", color = com.music.aalap.ui.theme.TextPrimary, fontSize = 15.sp)
+                Text("Only the first ${HomeSections.MINIMAL_COUNT} sections up front; the rest under More for you",
+                    color = com.music.aalap.ui.theme.TextMuted, fontSize = 12.sp)
+            }
+            Switch(
+                checked = HomeSections.minimal,
+                onCheckedChange = { HomeSections.setMinimal(context, it) },
+                colors = SwitchDefaults.colors(checkedTrackColor = com.music.aalap.ui.theme.Saffron),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(rowHeight)) {
             Text(HomeSections.label(HomeSections.PINNED), color = com.music.aalap.ui.theme.TextPrimary, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
             Text("Always first", color = com.music.aalap.ui.theme.TextMuted, fontSize = 12.sp)

@@ -1,5 +1,6 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.glass
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -132,8 +133,8 @@ fun AskKeysSetting() {
                 val sel = trigger == t
                 Text(label, color = if (sel) com.music.aalap.ui.theme.OnSaffron else com.music.aalap.ui.theme.TextPrimary, fontSize = 13.sp,
                     fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                    modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                        .background(if (sel) com.music.aalap.ui.theme.Saffron else com.music.aalap.ui.theme.SurfaceHigh)
+                    modifier = Modifier.glass(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(if (sel) com.music.aalap.ui.theme.Saffron else androidx.compose.ui.graphics.Color.Transparent)
                         .clickable {
                             if (t == com.music.aalap.di.AskKeys.Trigger.OWN && K.ownKey(context) == 0) { learning = true; K.learning = true }
                             else { trigger = t; K.setTrigger(context, t) }

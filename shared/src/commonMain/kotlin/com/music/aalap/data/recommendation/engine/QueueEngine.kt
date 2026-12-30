@@ -365,6 +365,13 @@ object QueueEngine {
         // Songs the model puts nearest the one you started join the candidates (they still have to
         // pass every rule: language, genre, era, pace).
         val modelNear = if (rootVec == null) emptyList() else SongVec.nearest(rootVec, model, 40, setOf(root.id)).map { it.first }
+        // How a song's artists relate to the one you started, and whether you've had enough of them today.
+        val rootArtists = SongMatcher.artistKeys(root.artists)
+        fun artistClose(keys: List<String>): Double = keys.maxOfOrNull { k ->
+            // The same artist is welcome back, but a little under a close one: the queue shouldn't become one artist's.
+            if (k in rootArtists) 0.8 else rootArtists.maxOfOrNull { profile.links.closeness(it, k) } ?: 0.0
+        } ?: 0.0
+        fun artistToday(keys: List<String>): Int = if (keys.any { it in rootArtists }) 0 else profile.artistToday[keys.firstOrNull()] ?: 0
         for (step in 0 until length) {
             RecoTrace.log("\n── Pick #${step + 1}: what comes after '${cur.title}'? ──")
             var ranked = if (offline) emptyMap() else ranked(context, cur, if (step == 0) SOURCE_TIMEOUT_MS else BACKGROUND_TIMEOUT_MS)
@@ -422,9 +429,12 @@ object QueueEngine {
                 if (mix.isNotEmpty() && !com.music.aalap.data.preferences.RecoPrefs.languageAllowed(mix, lang)) { otherLanguage++; return@mapNotNull null }
                 // Automatic language (none chosen yet): nothing in another language, whoever suggests it.
                 if (queueLang.isNotBlank() && lang.isNotBlank() && !LanguageGuess.same(lang, queueLang) && !(offline && offlineSongs.size < 30)) { otherLanguage++; return@mapNotNull null }
+                val labels = VibeStore.labels(context, s)
+                val genres = EngineGenres.genresOf(labels.genres + v.styles, v)
+                val artists = SongMatcher.artistKeys(s.artists)
                 Features(
                     song = s, global = global, session = sessionRank[s.id] ?: 0.0, vibe = v,
-                    language = lang, taste = profile.taste(s.info, s.id, v), habit = habit,
+                    language = lang, taste = profile.taste(s.info, s.id, v, lang, labels.era, genres), habit = habit,
                     trend = s.id in trending, familiar = s.id in profile.heard, liked = s.id in profile.liked,
                     fromList = fromList, sources = sourcesOf[s.id].orEmpty(), ytRank = ytRankOf[s.id],
                     rediscover = s.id in profile.rediscover,
@@ -432,8 +442,8 @@ object QueueEngine {
                     surprise = !profile.isNew && s.id !in profile.heard && s.id !in profile.liked &&
                         SongMatcher.artistKeys(s.artists).firstOrNull() !in profile.usualArtists && session.vibeScore(v) >= 0.65,
                     feedback = feedback.factor(s, v),
-                    era = VibeStore.labels(context, s).era,
-                    genres = EngineGenres.genresOf(VibeStore.labels(context, s).genres + v.styles, v),
+                    era = labels.era, genres = genres,
+                    artistClose = artistClose(artists), artistToday = artistToday(artists),
                 )
             }
             // The current song's feel unknown: read it from what plays after it, so the pace rule
@@ -480,13 +490,16 @@ object QueueEngine {
                     // (Hindi-trained) library filled the queue with Hindi romantic songs.
                     if (queueLang.isNotBlank() && !LanguageGuess.same(lang, queueLang)) return@mapNotNull null
                     val v = pv[s.id] ?: return@mapNotNull null
+                    val labels = VibeStore.labels(context, s)
+                    val genres = EngineGenres.genresOf(labels.genres + v.styles, v)
+                    val artists = SongMatcher.artistKeys(s.artists)
                     Features(
                         song = s, global = 0.25, session = 0.0, vibe = v, language = lang,
-                        taste = profile.taste(s.info, s.id, v), habit = 0.0,
+                        taste = profile.taste(s.info, s.id, v, lang, labels.era, genres), habit = 0.0,
                         familiar = s.id in profile.heard, liked = s.id in profile.liked,
                         feedback = feedback.factor(s, v),
-                        era = VibeStore.labels(context, s).era,
-                        genres = EngineGenres.genresOf(VibeStore.labels(context, s).genres + v.styles, v),
+                        era = labels.era, genres = genres,
+                        artistClose = artistClose(artists), artistToday = artistToday(artists),
                     )
                 }
                 if (confirmedPool.isNotEmpty()) features = features + confirmedPool
@@ -507,13 +520,16 @@ object QueueEngine {
                         if (queueLang.isNotBlank() && lang.isNotBlank() && !LanguageGuess.same(lang, queueLang)) return@mapNotNull null
                         // On a mood playlist: that's its feel, unless the sound itself was measured.
                         val v = VibeStore.vibe(context, s).let { known -> if (known.energyKnown) known else moodVibe.withAudio(null, known.bpm) }
+                        val labels = VibeStore.labels(context, s)
+                        val genres = EngineGenres.genresOf(labels.genres + v.styles, v)
+                        val artists = SongMatcher.artistKeys(s.artists)
                         Features(
                             song = s, global = 0.3, session = 0.0, vibe = v, language = lang,
-                            taste = profile.taste(s.info, s.id, v), habit = 0.0,
+                            taste = profile.taste(s.info, s.id, v, lang, labels.era, genres), habit = 0.0,
                             familiar = s.id in profile.heard, liked = s.id in profile.liked,
                             feedback = feedback.factor(s, v),
-                            era = VibeStore.labels(context, s).era,
-                            genres = EngineGenres.genresOf(VibeStore.labels(context, s).genres + v.styles, v),
+                            era = labels.era, genres = genres,
+                            artistClose = artistClose(artists), artistToday = artistToday(artists),
                         )
                     }.take(40).toList()
                 if (added.isNotEmpty()) {
@@ -799,7 +815,7 @@ object QueueEngine {
             }
             i++
         }
-        LanguageFilter.keep(context, Diversifier.spreadArtists(mixed.take(limit)) { it.song.artists }.map { SongBridge.toSongsModel(it.song) })
+        Feedback.keep(context, LanguageFilter.keep(context, Diversifier.spreadArtists(mixed.take(limit)) { it.song.artists }.map { SongBridge.toSongsModel(it.song) }))
     }
 
     /**
@@ -807,18 +823,23 @@ object QueueEngine {
      * still counts, then taste; [familiar] (0..1) pulls up songs you already play.
      */
     fun rerank(context: Any?, input: List<SongsModel>, familiar: Float): List<SongsModel> {
-        // Every station and mix goes through here: only your languages stay.
-        val songs = LanguageFilter.keep(context, input)
+        // Every station and mix goes through here: only your languages stay, and nothing you blocked.
+        val songs = Feedback.keep(context, LanguageFilter.keep(context, input))
         if (songs.isEmpty()) return songs
         val userId = RecoDb.userId(context)
         val profile = Personalizer.profile(context, userId)
         val db = RecoDb.get(context)
         val n = songs.size.toDouble()
+        // "More / less like this" moves a song within a station too (it only steered the queue).
+        val feedback = Feedback.snapshot(context, userId)
         return songs.mapIndexed { i, s ->
-            val id = db.songBySpotifyId(s.spotifyTrackId)?.id
-            val taste = profile.taste(SongBridge.toCandidate(s), id)
+            val row = db.songBySpotifyId(s.spotifyTrackId)
+            val id = row?.id
+            val c = SongBridge.toCandidate(s)
+            val taste = profile.taste(c, id, songLanguage = row?.let { VibeStore.language(context, it) } ?: c.language)
             val known = if (id != null && profile.songAffinity.containsKey(id)) 1.0 else 0.0
-            s to ((1.0 - i / n) + taste * 1.2 + known * familiar * 0.5)
+            val said = if (row == null || feedback.isEmpty) 0.0 else feedback.factor(row, Vibe.UNKNOWN) - 1.0
+            s to ((1.0 - i / n) + taste * 1.2 + known * familiar * 0.5 + said * 0.6)
         }.sortedByDescending { it.second }.map { it.first }
             .let { list -> Diversifier.spreadArtists(list) { it.singer } }
     }

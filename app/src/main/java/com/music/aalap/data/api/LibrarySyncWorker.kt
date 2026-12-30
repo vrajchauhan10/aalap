@@ -12,7 +12,7 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps the unified library fresh: every hour (when online) it re-reads your Spotify
+ * Keeps the unified library fresh: every 3 hours (when online, and not on a low battery) it re-reads your Spotify
  * liked songs and followed artists and your YouTube Music likes, subscriptions and
  * recent plays. Runs in the background even when Aalap is closed.
  */
@@ -21,6 +21,7 @@ class LibrarySyncWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val c = applicationContext
         var ok = false
+        val connected = com.music.aalap.data.api.SpotifySession.spDc(c).isNotBlank() || com.music.aalap.data.preferences.isYoutubeLoggedIn(c)
         if (com.music.aalap.data.api.SpotifySession.spDc(c).isNotBlank()) {
             runCatching {
                 val api = Api(c)
@@ -35,20 +36,23 @@ class LibrarySyncWorker(context: Context, params: WorkerParameters) : CoroutineW
             ok = YouTubeLibrary.syncIfDue(c, force = true) || ok
         }
         com.music.aalap.data.recommendation.engine.Personalizer.invalidate()
-        // "Aalap X is available": at most one GitHub request a day, riding on this hourly run.
+        // "Aalap X is available": at most one GitHub request a day, riding on this run.
         runCatching { com.music.aalap.AppUpdate.remindIfDue(c) }
-        Log.d(TAG, "hourly library sync done (ok=$ok)")
-        return if (ok) Result.success() else Result.retry()
+        Log.d(TAG, "library sync done (ok=$ok)")
+        // One more try if it failed. With no account connected there's nothing to retry: that
+        // counted as a failure too, so it ran again and again until the next hour.
+        return if (ok || !connected || runAttemptCount >= 1) Result.success() else Result.retry()
     }
 
     companion object {
         private const val TAG = "LibrarySync"
         private const val WORK = "aalap-library-sync"
 
-        /** Schedules the hourly sync (updates an existing schedule, keeping its timing). */
+        /** Schedules the sync (updates an existing schedule, keeping its timing). */
+        // It was hourly, reading the whole liked list each time with the phone in your pocket.
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<LibrarySyncWorker>(1, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            val request = PeriodicWorkRequestBuilder<LibrarySyncWorker>(3, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
         }

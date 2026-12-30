@@ -93,6 +93,28 @@ object Feedback {
         return snap
     }
 
+    /**
+     * [list] without the songs and artists you said never to play. Stations and mixes go through
+     * this both when they're made and when a saved one is opened: only the endless queue used to
+     * check, so a blocked artist still turned up in the mood stations and Your Mix.
+     */
+    fun <T> keepBy(context: Any?, list: List<T>, song: (T) -> SongsModel): List<T> {
+        val snap = snapshot(context)
+        if (list.isEmpty() || (snap.blockedSongs.isEmpty() && snap.blockedArtists.isEmpty())) return list
+        return runCatching {
+            val db = RecoDb.get(context)
+            val blockedApps = if (snap.blockedSongs.isEmpty()) emptySet() else db.songs(snap.blockedSongs).values.mapTo(HashSet()) { SongBridge.appId(it) }
+            list.filterNot { item ->
+                val s = song(item)
+                SongMatcher.artistKeys(s.singer).any { it in snap.blockedArtists } ||
+                    (snap.blockedSongs.isNotEmpty() && (s.id in blockedApps ||
+                        (s.spotifyTrackId.isNotBlank() && db.songBySpotifyId(s.spotifyTrackId)?.id in snap.blockedSongs)))
+            }
+        }.getOrDefault(list)
+    }
+
+    fun keep(context: Any?, songs: List<SongsModel>): List<SongsModel> = keepBy(context, songs) { it }
+
     /** Records [kind] for [song]; returns the canonical song. */
     fun record(context: Any?, song: SongsModel, kind: Kind): Song {
         val db = RecoDb.get(context)

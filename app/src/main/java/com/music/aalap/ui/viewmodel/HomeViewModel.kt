@@ -115,7 +115,9 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(5 * 60_000L)
-                refreshIfNewDay()
+                // Not while Aalap is in the background: it rebuilt every section (dozens of
+                // requests) with nobody looking. Home checks again when it comes back.
+                if (com.music.aalap.MyApplication.isInForeground) refreshIfNewDay()
             }
         }
     }

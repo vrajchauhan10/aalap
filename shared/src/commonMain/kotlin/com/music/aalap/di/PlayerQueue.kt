@@ -54,12 +54,15 @@ class PlayerQueue(private val random: Random = Random.Default) {
     fun start(songs: List<SongsModel>, startAt: Int = 0, shuffled: Boolean = false, order: List<SongsModel>? = null): SongsModel? {
         val list = songs.distinctBy { it.id }
         if (list.isEmpty()) return null
+        // The song you tapped, found again after repeats are taken out: counting by position
+        // started the song beside it whenever the list had a song twice above the one tapped.
+        val tapped = songs.getOrNull(startAt.coerceIn(0, songs.size - 1))?.id
         if (shuffled) {
             queue = (order ?: list.shuffled(random)).distinctBy { it.id }
             unshuffled = list; shuffle = true; index = 0
         } else {
             queue = list; unshuffled = null; shuffle = false
-            index = startAt.coerceIn(0, list.size - 1)
+            index = list.indexOfFirst { it.id == tapped }.coerceAtLeast(0)
         }
         return current
     }

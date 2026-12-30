@@ -188,6 +188,7 @@ class QueueScenarioTest {
         feedback: com.music.aalap.data.recommendation.engine.Feedback.Snapshot = com.music.aalap.data.recommendation.engine.Feedback.Snapshot(),
         rediscoverIds: Set<String> = emptySet(),
         flow: Boolean = true,
+        links: com.music.aalap.data.recommendation.engine.ArtistLinks = com.music.aalap.data.recommendation.engine.ArtistLinks.NONE,
     ): List<WSong> {
         val out = ArrayList<WSong>()
         val excluded = hashSetOf(seed.song.id)
@@ -225,6 +226,7 @@ class QueueScenarioTest {
                     surprise = !isNew && id !in profile.heard && id !in profile.liked &&
                         com.music.aalap.data.recommendation.engine.SongMatcher.artistKeys(s.artist).first() !in profile.usualArtists && sess.vibeScore(s.vibe) >= 0.65,
                     feedback = feedback.factor(s.song, s.vibe),
+                    artistClose = links.closeness(artistKey(seed), artistKey(s)).let { if (artistKey(seed) == artistKey(s)) 0.0 else it },
                 )
             }
             val pick = QueuePicker.pick(features, sess, isNew, if (flow) state else state.copy(lastVibe = null), targets, cur.artist, excluded, r) ?: return out
@@ -468,6 +470,34 @@ class QueueScenarioTest {
         line("Old favourites (played a lot, not for 45+ days) coming back: ${pct(back.toDouble() / n)} of songs (aim ~10%).\n")
         save()
         assertTrue("some come back (${pct(back.toDouble() / n)})", back.toDouble() / n in 0.04..0.25)
+    }
+
+    private fun artistKey(s: WSong) = com.music.aalap.data.recommendation.engine.SongMatcher.artistKeys(s.artist).first()
+
+    /** Artists 1 and 2 sing with artist 0 in every genre; a queue from artist 0 should hear more of them, in the same feel. */
+    @Test
+    fun artistsWhoBelongTogetherComeUpMore() {
+        line("## Artists who belong together\n")
+        fun run(on: Boolean): Pair<Double, Double> {
+            val r = Random(31); var close = 0; var feel = 0; var n = 0
+            genres.forEach { g ->
+                val a = (0..2).map { i -> artistKey(byGenre.getValue(g.name).first { it.artist.endsWith("_$i") }) }
+                val links = com.music.aalap.data.recommendation.engine.ArtistLinks.build(
+                    credits = List(4) { listOf(a[0], a[1]) } + List(4) { listOf(a[0], a[2]) }, inARow = emptyList())
+                val seeds = byGenre.getValue(g.name).filter { it.artist.endsWith("_0") && it.vibe.known }
+                repeat(40) {
+                    val q = newQueue(seeds.random(r), 10, Random(r.nextLong()), links = if (on) links else com.music.aalap.data.recommendation.engine.ArtistLinks.NONE)
+                    close += q.count { artistKey(it) in a.drop(1) }; feel += q.count { it.genre.main == g.main }; n += q.size
+                }
+            }
+            return close.toDouble() / n to feel.toDouble() / n
+        }
+        val (offClose, offFeel) = run(false); val (onClose, onFeel) = run(true)
+        line("Songs by artists close to the one you started: ${pct(offClose)} → **${pct(onClose)}**; same feel: ${pct(offFeel)} → ${pct(onFeel)}.\n")
+        save()
+        assertTrue("more of them ($offClose → $onClose)", onClose > offClose * 1.1)
+        assertTrue("but they don't take over ($onClose)", onClose < 0.6)
+        assertTrue("and the feel holds ($offFeel → $onFeel)", onFeel > offFeel - 0.03)
     }
 
     private fun save() {

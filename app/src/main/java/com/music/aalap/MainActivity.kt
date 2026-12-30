@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
         com.music.aalap.ui.components.PosterRotation.onAppStart(this)
         // Blends: follow the shared ones, and today's fresh 30 if no phone has made them yet.
         com.music.aalap.data.recommendation.BlendSync.start(this)
+        com.music.aalap.data.cloud.CloudLibrary.onAppOpen(this)
     }
 
     override fun onStop() {
@@ -196,6 +197,22 @@ class MainActivity : ComponentActivity() {
                     if (com.music.aalap.ui.navigation.SheetCover.shown.value) androidx.compose.foundation.layout.Box(
                         androidx.compose.ui.Modifier.fillMaxSize().background(com.music.aalap.ui.navigation.SheetCover.color.value ?: com.music.aalap.ui.theme.ImmersiveBackground),
                     )
+                    // While the player grows out of the mini player (or shrinks back), its dark colour
+                    // fades in from the mini player down: the tab bar sinks away there, and the strip
+                    // it leaves showed the page's pictures. The player's own window can't reach this
+                    // (Android keeps it off the gesture strip), so it's drawn here. Read only while drawing.
+                    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        val r = com.music.aalap.ui.navigation.SheetCover.rise
+                        val mini = com.music.aalap.ui.navigation.SheetCover.miniOnScreen
+                        if (r > 0f && !com.music.aalap.ui.navigation.SheetCover.shown.value) {
+                            val top = (mini?.top ?: size.height * 0.8f).coerceIn(0f, size.height)
+                            drawRect(
+                                (com.music.aalap.ui.navigation.SheetCover.color.value ?: com.music.aalap.ui.theme.ImmersiveBackground).copy(alpha = (r * 2.2f).coerceAtMost(1f)),
+                                topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+                                size = androidx.compose.ui.geometry.Size(size.width, size.height - top),
+                            )
+                        }
+                    }
                     com.music.aalap.ui.components.BlendHost(currentSongState)
                     com.music.aalap.ui.components.UpdatePrompt()
                     com.music.aalap.ui.components.VoiceOverlay(onCancel = { voice.cancel(); com.music.aalap.di.VoiceUi.state.value = null }, onRetry = { listen() }, inApp = true)

@@ -124,26 +124,26 @@ fun MyNavHost(
         // cross-fade. The screen under the player/queue stays put so the sheet visibly
         // slides over it and back down into the mini player.
         enterTransition = {
-            if (isTabSwitch(initialState.destination.route, targetState.destination.route)) TabEnter else PushEnter
+            if (isTabSwitch(initialState.destination.route, targetState.destination.route)) tabEnter(initialState.destination.route, targetState.destination.route) else PushEnter
         },
         exitTransition = {
             when {
                 targetState.destination.route in SheetRoutes -> ExitTransition.None
-                isTabSwitch(initialState.destination.route, targetState.destination.route) -> TabExit
+                isTabSwitch(initialState.destination.route, targetState.destination.route) -> tabExit(initialState.destination.route, targetState.destination.route)
                 else -> PushExit
             }
         },
         popEnterTransition = {
             when {
                 initialState.destination.route in SheetRoutes -> EnterTransition.None
-                isTabSwitch(initialState.destination.route, targetState.destination.route) -> TabEnter
+                isTabSwitch(initialState.destination.route, targetState.destination.route) -> tabEnter(initialState.destination.route, targetState.destination.route)
                 PullClose.recent -> PullEnter
                 else -> PopEnter
             }
         },
         popExitTransition = {
             when {
-                isTabSwitch(initialState.destination.route, targetState.destination.route) -> TabExit
+                isTabSwitch(initialState.destination.route, targetState.destination.route) -> tabExit(initialState.destination.route, targetState.destination.route)
                 PullClose.recent -> PullExit
                 else -> PopExit
             }
@@ -192,7 +192,7 @@ fun MyNavHost(
         // The player and queue are layers over the page you came from, which stays alive
         // underneath, so closing them is just a slide (see SheetLayer).
         dialog(Routes.Player.route, dialogProperties = SheetWindow) {
-            SheetLayer(onClosed = { navHostController.popBackStack() }) { PlayerScreen(navHostController) }
+            SheetLayer(onClosed = { navHostController.popBackStack() }, growFromMini = true) { PlayerScreen(navHostController) }
         }
 
         // Artist, album or sound opened from the player: a page on top of the player, which
@@ -477,10 +477,24 @@ private val PopEnter: EnterTransition =
 /** …while the closing page slides off to the right. */
 private val PopExit: ExitTransition =
     androidx.compose.animation.slideOutHorizontally(tween(300, easing = MotionEasing)) { it / 3 } + fadeOut(tween(200))
-/** Bottom tabs: a soft cross-fade with a hint of scale. */
-private val TabEnter: EnterTransition =
-    fadeIn(tween(260, delayMillis = 60)) + androidx.compose.animation.scaleIn(tween(320, easing = MotionEasing), initialScale = 0.98f)
-private val TabExit: ExitTransition = fadeOut(tween(160))
+/**
+ * Bottom tabs move the way you went, as the tab bar reads (Home → Search → Library): the new page
+ * glides in a little from that side while the old one drifts the other way and fades. A short
+ * distance (an eighth of the screen), so it feels like one surface, not a new page.
+ */
+private fun tabDir(from: String?, to: String?): Int =
+    if (TabOrder.indexOf(to) >= TabOrder.indexOf(from)) 1 else -1
+private val TabOrder = listOf(Routes.Home.route, Routes.Search.route, Routes.Library.route)
+private fun tabEnter(from: String?, to: String?): EnterTransition {
+    val dir = tabDir(from, to)
+    return androidx.compose.animation.slideInHorizontally(tween(320, easing = MotionEasing)) { dir * it / 8 } +
+        fadeIn(tween(240, delayMillis = 40))
+}
+private fun tabExit(from: String?, to: String?): ExitTransition {
+    val dir = tabDir(from, to)
+    return androidx.compose.animation.slideOutHorizontally(tween(320, easing = MotionEasing)) { -dir * it / 10 } +
+        fadeOut(tween(160))
+}
 
 private val SheetEasing = androidx.compose.animation.core.FastOutSlowInEasing
 private val SheetOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)

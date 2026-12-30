@@ -143,6 +143,19 @@ object QueueEndpoint {
             }
             return
         }
+        if (target.startsWith("/knowledge")) {
+            // Debug: how much the engine knows, and the blind mood test. /knowledge
+            val k = RecoDb.get(context).knowledge()
+            val (n, ok) = VibeStore.blindTest(context)
+            val body = JSONObject().put("songs", k.songs).put("with_mood", k.mood).put("with_era", k.era).put("with_genre", k.genre)
+                .put("with_language", k.lang).put("sound_measured", k.measured).put("playlists_learned", k.playlists)
+                .put("blind_mood_test", "$ok of $n right" + if (n > 0) " (${ok * 100 / n}%)" else "")
+                .put("trainer", JSONObject(context.getSharedPreferences("reco_trainer", Context.MODE_PRIVATE).all as Map<*, *>)).toString(2).toByteArray()
+            socket.getOutputStream().apply {
+                write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(body); flush()
+            }
+            return
+        }
         if (target.startsWith("/train")) {
             // Debug: run the playlist training now (any network). /train
             com.music.aalap.data.recommendation.engine.Trainer.maybeRun(context.applicationContext, force = true)

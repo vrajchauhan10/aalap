@@ -342,6 +342,7 @@ object VoicePlay {
         val pool = (runCatching { com.music.aalap.data.recommendation.HomeMixes.todayCached().map { it.song } }.getOrDefault(emptyList()) +
             com.music.aalap.data.recommendation.HomeMixes.yourMixCached(context) +
             com.music.aalap.data.preferences.LikedLibrary.all(context)).distinctBy { it.id }
+            .let { com.music.aalap.data.recommendation.engine.Feedback.keep(context, it) }
         val songs = kotlinx.coroutines.withTimeoutOrNull(6_000) { db.resolveAll(pool.map(com.music.aalap.data.recommendation.engine.SongBridge::toCandidate)) }.orEmpty()
         val mine = songs.filter { com.music.aalap.data.recommendation.engine.VibeStore.language(context, it) == language }
         // Your pace lately (any language) leads: after fast Hindi songs, the English mix starts fast too.

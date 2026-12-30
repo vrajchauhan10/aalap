@@ -48,6 +48,8 @@ fun aalapDisplayName(c: Context, fallback: String): String = getAalapName(c).ifB
  */
 fun clearAalapAccount(c: Context) {
     val email = getAalapEmail(c)
+    // First, so emptying this phone can never reach the library saved with Google.
+    com.music.aalap.data.cloud.CloudLibrary.signOut(c)
     if (email.isNotBlank()) {
         com.music.aalap.data.local.UserVault.save(c, email)
         com.music.aalap.data.local.UserVault.clear(c)

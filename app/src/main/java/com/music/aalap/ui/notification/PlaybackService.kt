@@ -30,7 +30,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -121,30 +125,34 @@ class PlaybackService : MediaLibraryService() {
                 listOf(
                     currentSongState.title.value, currentSongState.singer.value, currentSongState.coverUri.value,
                     currentSongState.playingState.value, currentSongState.likeState.value, currentSongState.songId.value,
-                    currentSongState.queue.value.size,
+                    // The two songs the up-next widget names (a reorder keeps the queue's size).
+                    currentSongState.queue.value.let { q -> q.drop(q.indexOfFirst { it.id == currentSongState.songId.value } + 1).take(2).map { it.id } },
                 )
             }.collect { pushWidgets() }
         }
-        // While playing with the screen on, move the widget progress bar twice a second.
-        // Paused (or no widget on the home screen), it waits instead of waking twice a second
-        // for as long as the service lives; with the screen off it checks every few seconds.
+        // While playing with the screen on, move the large widget's progress bar once a second:
+        // only the bar and the times. It used to send the whole widget (cover picture and every
+        // button) twice a second, for the small widgets too, which show no progress at all.
+        // Paused or with the screen off it sleeps until that changes.
         serviceScope.launch {
-            val power = getSystemService(POWER_SERVICE) as android.os.PowerManager
             val playing = androidx.compose.runtime.snapshotFlow { currentSongState.playingState.value }
-            var placed = false
-            var placedAt = 0L
-            while (true) {
-                if (!currentSongState.playingState.value) playing.first { it }
-                // Whether a widget is on the home screen asks Android each time: every 10 s.
-                if (android.os.SystemClock.elapsedRealtime() - placedAt > 10_000) {
-                    placed = com.music.aalap.ui.widget.AalapWidgets.anyPlaced(this@PlaybackService)
-                    placedAt = android.os.SystemClock.elapsedRealtime()
+            playing.combine(screenOn()) { p, on -> p && on }.distinctUntilChanged().collectLatest { active ->
+                if (!active) return@collectLatest
+                var placed = false
+                var placedAt = 0L
+                while (true) {
+                    // Whether the widget is on the home screen asks Android each time: every 10 s.
+                    if (placedAt == 0L || android.os.SystemClock.elapsedRealtime() - placedAt > 10_000) {
+                        val now = com.music.aalap.ui.widget.AalapWidgets.largePlaced(this@PlaybackService)
+                        // Screen just came on, or the widget was just added: draw all of it once.
+                        if (now && !placed) pushWidgets()
+                        placed = now
+                        placedAt = android.os.SystemClock.elapsedRealtime()
+                    }
+                    if (placed) com.music.aalap.ui.widget.AalapWidgets.tick(
+                        this@PlaybackService, SongPlayer.getCurrentPosition(), SongPlayer.getDuration())
+                    kotlinx.coroutines.delay(if (placed) 1_000 else 10_000)
                 }
-                if (!power.isInteractive || !placed) {
-                    kotlinx.coroutines.delay(5_000); continue
-                }
-                pushWidgets()
-                kotlinx.coroutines.delay(500)
             }
         }
 
@@ -205,7 +213,7 @@ class PlaybackService : MediaLibraryService() {
         val (songs, name) = when (mix) {
             "today" -> com.music.aalap.data.recommendation.HomeMixes.todayCached()
                 .ifEmpty { runCatching { com.music.aalap.data.recommendation.HomeMixes.todayPlaylist(app) }.getOrDefault(emptyList()) }
-                .map { it.song } to "Aaj ka Aalap"
+                .map { it.song }.let { l -> withContext(Dispatchers.IO) { com.music.aalap.data.recommendation.engine.Feedback.keep(app, l) } } to "Aaj ka Aalap"
             "drive" -> runCatching { com.music.aalap.data.api.Discover.moodMix(app, com.music.aalap.data.api.Mood.ROAD_TRIP) }.getOrDefault(emptyList()) to "Drive mix"
             "liked" -> lastSuccess(repository.provideLikedSongs()).orEmpty().shuffled() to "Liked Songs"
             else -> return@launch
@@ -264,6 +272,20 @@ class PlaybackService : MediaLibraryService() {
                 .setSessionCommand(cmdShuffle)
                 .build(),
         )
+    }
+
+    /** Whether the screen is on, now and whenever it changes (Android tells us; nothing polls). */
+    private fun screenOn() = kotlinx.coroutines.flow.callbackFlow {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+                trySend(i.action == android.content.Intent.ACTION_SCREEN_ON)
+            }
+        }
+        registerReceiver(receiver, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON).apply {
+            addAction(android.content.Intent.ACTION_SCREEN_OFF)
+        })
+        trySend((getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive)
+        awaitClose { runCatching { unregisterReceiver(receiver) } }
     }
 
     private fun pushWidgets() {

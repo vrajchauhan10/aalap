@@ -34,6 +34,28 @@ object Personalizer {
     /** Drops the cached profile (a play was just logged, a song liked…). */
     fun invalidate() { cached = null }
 
+    /**
+     * Your eras and genres move slowly and need every song's playlist labels, so they're worked
+     * out at most every 6 hours, not after each play.
+     */
+    private data class Slow(val userId: String, val at: Long, val era: Map<Int, Double>, val genre: Map<String, Double>)
+    @kotlin.concurrent.Volatile private var slow: Slow? = null
+    private const val SLOW_MS = 6 * 3_600_000L
+    private const val LABELLED_PLAYS = 600
+
+    private fun erasAndGenres(db: RecoDb, userId: String, plays: List<Pair<String, Affinity.Heard>>, now: Long): Slow {
+        slow?.takeIf { it.userId == userId && now - it.at < SLOW_MS }?.let { return it }
+        val recent = plays.take(LABELLED_PLAYS)
+        val labels = db.tags(recent.map { it.first }.distinct()).mapValues { VibeStore.labelsOf(it.value) }
+        val era = recent.mapNotNull { (id, h) -> labels[id]?.era?.let { it to h } }
+        val genre = recent.flatMap { (id, h) -> labels[id]?.genres.orEmpty().map { it to h } }
+        return Slow(userId, now, if (era.size < MIN_LABELLED) emptyMap() else Affinity.of(era), if (genre.size < MIN_LABELLED) emptyMap() else Affinity.of(genre))
+            .also { slow = it }
+    }
+    private const val MIN_LABELLED = 15
+    /** The same plays whose feels are worked out below, so their artists are looked up once. */
+    private const val GUESSED_PLAYS = 1500
+
     /** 0 night (0–5h), 1 morning (6–11h), 2 afternoon (12–17h), 3 evening (18–23h). */
     fun dayPart(ts: Long): Int = (((ts + localUtcOffsetMs(ts)) / 3_600_000L).mod(24L).toInt()) / 6
 
@@ -58,9 +80,18 @@ object Personalizer {
 
         val artist = HashMap<String, Double>()
         val artistPlays = HashMap<String, Int>()
-        val artistSkips = HashMap<String, Int>()
+        // Plays and skips fade with age too: an artist you skipped a year ago gets another chance.
+        val fadedPlays = HashMap<String, Double>()
+        val fadedSkips = HashMap<String, Double>()
         val songAff = HashMap<String, Double>()
-        val lang = HashMap<String, Double>()
+        val heardSongs = ArrayList<Pair<String, Affinity.Heard>>(plays.size)
+        val langHeard = ArrayList<Pair<String, Affinity.Heard>>(plays.size)
+        val langNow = ArrayList<Pair<String, Affinity.Heard>>()
+        val langArtist = HashMap<String, HashMap<String, Double>>()
+        val langFinished = HashMap<String, Int>()
+        // Each song's language once, worked out as the queue does (most songs carry no label from a
+        // service, and those used to say nothing about the languages you like).
+        val languageOf = HashMap<String, String>()
         val partNow = dayPart(now)
         val partArtist = HashMap<String, Int>()
         var partTotal = 0
@@ -76,12 +107,24 @@ object Personalizer {
             val w = TasteProfile.playWeight(p.skipped, p.listenedMs, heard) * decay
             keys.forEachIndexed { i, k -> artist[k] = (artist[k] ?: 0.0) + w * (if (i == 0) 1.0 else 0.6) }
             artistPlays[main] = (artistPlays[main] ?: 0) + 1
+            fadedPlays[main] = (fadedPlays[main] ?: 0.0) + decay
+            val said = Affinity.Heard(p.skipped, heard, decay)
+            heardSongs += p.songId to said
+            // Older plays only when a service labels the song: guessing looks its artist up in the database.
+            val lang = if (heardSongs.size > GUESSED_PLAYS && s.info.language.isBlank()) "" else
+                languageOf.getOrPut(p.songId) { runCatching { VibeStore.language(context, s) }.getOrDefault("") }
+            val sameTime = dayPart(p.playedAt) == partNow
+            if (lang.isNotBlank()) {
+                langHeard += lang to said
+                if (sameTime) langNow += lang to said
+                if (!p.skipped) langFinished[lang] = (langFinished[lang] ?: 0) + 1
+                langArtist.getOrPut(lang) { HashMap() }.let { m -> keys.forEachIndexed { i, k -> m[k] = (m[k] ?: 0.0) + w * (if (i == 0) 1.0 else 0.6) } }
+            }
             if (p.skipped) {
-                artistSkips[main] = (artistSkips[main] ?: 0) + 1
+                fadedSkips[main] = (fadedSkips[main] ?: 0.0) + decay
             } else {
                 songAff[p.songId] = (songAff[p.songId] ?: 0.0) + decay * (0.35 + 0.65 * heard)
-                s.info.language.takeIf { it.isNotBlank() }?.let { lang[it] = (lang[it] ?: 0.0) + decay }
-                if (dayPart(p.playedAt) == partNow) {
+                if (sameTime) {
                     partArtist[main] = (partArtist[main] ?: 0) + 1
                     partTotal++
                 }
@@ -114,16 +157,17 @@ object Personalizer {
         val dayPartPref = if (partShare < 0.05) emptyMap() else artistPlays.filter { it.value >= 3 }.mapValues { (a, total) ->
             ((partArtist[a] ?: 0).toDouble() / total / partShare / 2.0).coerceIn(0.0, 1.0)
         }
-        val langTop = lang.values.maxOrNull() ?: 0.0
         val recentCut = now - 3 * 3_600_000L
+        val links = ArtistLinks.build(credits = songs.values.map { SongMatcher.artistKeys(it.artists) }, inARow = finishedInARow(plays, songs))
+        val labelled = runCatching { erasAndGenres(db, userId, heardSongs, now) }.getOrNull()
 
         // Feels: which ones you finish and which you skip, overall and at this time of day.
-        val vibes = runCatching { VibeStore.vibes(context, plays.take(1500).mapNotNull { songs[it.songId] }.distinctBy { it.id }) }.getOrDefault(emptyMap())
+        val vibes = runCatching { VibeStore.vibes(context, plays.take(GUESSED_PLAYS).mapNotNull { songs[it.songId] }.distinctBy { it.id }) }.getOrDefault(emptyMap())
         val finishedFeel = HashMap<Feel, Double>()
         val skippedFeel = HashMap<Feel, Double>()
         val partFeel = HashMap<Feel, Double>()
         var feelPlays = 0
-        for (p in plays.take(1500)) {
+        for (p in plays.take(GUESSED_PLAYS)) {
             val v = vibes[p.songId]?.takeIf { it.known } ?: continue
             val decay = (0.5).pow((now - p.playedAt) / 86_400_000.0 / HALF_LIFE_DAYS)
             feelPlays++
@@ -150,11 +194,11 @@ object Personalizer {
             (0.35 + 0.8 * (newSkips.toDouble() / newPlays - knownSkips.toDouble() / knownPlays)).coerceIn(0.2, 0.6)
         val profile = TasteProfile(
             artistWeight = TasteProfile.normalise(artist),
-            skipRate = artistPlays.filter { it.value >= 3 }.mapValues { (a, n) -> (artistSkips[a] ?: 0).toDouble() / n },
+            skipRate = artistPlays.filter { it.value >= 3 }.mapValues { (a, _) -> Affinity.skipRate(fadedSkips[a] ?: 0.0, fadedPlays[a] ?: 0.0) },
             songAffinity = TasteProfile.normalise(songAff),
             liked = liked,
             followed = followed,
-            language = if (langTop > 0) lang.mapValues { it.value / langTop } else emptyMap(),
+            language = Affinity.of(langHeard),
             dayPart = dayPartPref,
             playCount = plays.size,
             recentIds = (plays.take(30) + plays.filter { it.playedAt >= recentCut }).mapTo(HashSet()) { it.songId },
@@ -165,6 +209,14 @@ object Personalizer {
             heard = plays.filter { !it.skipped }.mapTo(HashSet()) { it.songId },
             rediscover = plays.filter { !it.skipped }.groupBy { it.songId }
                 .filter { (_, ps) -> ps.size >= 3 && now - ps.maxOf { it.playedAt } > 45 * 86_400_000L }.keys,
+            // A language's own favourites, once you've finished a few songs in it.
+            artistByLanguage = langArtist.filterKeys { (langFinished[it] ?: 0) >= 5 }.mapValues { TasteProfile.normalise(it.value) },
+            languageNow = if (langNow.size < 15) emptyMap() else Affinity.of(langNow),
+            links = links,
+            eraPref = labelled?.era.orEmpty(),
+            genrePref = labelled?.genre.orEmpty(),
+            artistToday = plays.takeWhile { now - it.playedAt < 12 * 3_600_000L }.filter { !it.skipped }
+                .mapNotNull { p -> songs[p.songId]?.let { SongMatcher.artistKeys(it.artists).firstOrNull() } }.groupingBy { it }.eachCount(),
         )
         // Snapshot for the user_taste table (and the Profile "Your taste" card).
         runCatching {
@@ -173,6 +225,15 @@ object Personalizer {
         }
         return profile
     }
+
+    /** Main artists of songs you finished one after the other (within 30 minutes). [plays] newest first. */
+    private fun finishedInARow(plays: List<RecoDb.Play>, songs: Map<String, Song>): List<Pair<String, String>> =
+        plays.zipWithNext().mapNotNull { (later, earlier) ->
+            if (later.skipped || earlier.skipped || later.playedAt - earlier.playedAt > 30 * 60_000L) return@mapNotNull null
+            val a = songs[earlier.songId]?.let { SongMatcher.artistKeys(it.artists).firstOrNull() } ?: return@mapNotNull null
+            val b = songs[later.songId]?.let { SongMatcher.artistKeys(it.artists).firstOrNull() } ?: return@mapNotNull null
+            if (a == b) null else a to b
+        }
 
     private fun followedArtistKeys(context: Any?): Set<String> {
         val hidden = sources.hiddenArtistNames(context)
@@ -192,7 +253,7 @@ object Personalizer {
         val habits = seed?.let { s -> RecoDb.get(context).transitionsFrom(userId, s.id).associateBy { it.toId } }.orEmpty()
         val vibes = runCatching { VibeStore.vibes(context, candidates.map { it.first }) }.getOrDefault(emptyMap())
         return candidates.map { (song, global) ->
-            val taste = profile.taste(song.info, song.id, vibes[song.id])
+            val taste = profile.taste(song.info, song.id, vibes[song.id], VibeStore.language(context, song))
             val habit = habits[song.id]?.let { TasteProfile.habit(it.count, it.lastAt, now) } ?: 0.0
             Scored(song, global, taste, habit, TasteProfile.final(global, taste, habit, profile.isNew), sourcesById[song.id].orEmpty())
         }

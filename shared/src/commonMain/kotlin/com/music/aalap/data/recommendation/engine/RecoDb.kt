@@ -345,6 +345,32 @@ class RecoDb(private val sql: SqlDb) {
         }
     }
 
+    /**
+     * A vote for [tag] on each of [ids]: [first] the first time, then [step] more each time another
+     * playlist agrees, up to [cap]. (putTags keeps only the highest, so ten playlists said no more than one.)
+     */
+    fun voteTags(ids: Collection<String>, tag: String, src: String, first: Double, step: Double, cap: Double, at: Long = nowMs()) {
+        if (ids.isEmpty()) return
+        sql.transaction {
+            ids.distinct().forEach { id ->
+                if (sql.exec("UPDATE song_tags SET weight = MIN(?, weight + ?), at = ? WHERE song_id = ? AND tag = ? AND src = ?", cap, step, at, id, tag, src) == 0)
+                    insert("song_tags", "song_id" to id, "tag" to tag, "src" to src, "weight" to first, "at" to at)
+            }
+        }
+    }
+
+    /** How much the engine knows: songs, and songs with a mood, era, genre or language label. */
+    data class Knowledge(val songs: Int, val mood: Int, val era: Int, val genre: Int, val lang: Int, val measured: Int, val playlists: Int)
+
+    fun knowledge(): Knowledge {
+        fun n(q: String) = sql.query(q).firstOrNull()?.int(0) ?: 0
+        return Knowledge(
+            songs = n("SELECT COUNT(*) FROM songs"),
+            mood = tagCount("mood"), era = tagCount("era"), genre = tagCount("genre"), lang = tagCount("lang"),
+            measured = n("SELECT COUNT(*) FROM song_audio"), playlists = seqCount(),
+        )
+    }
+
     fun tags(ids: Collection<String>): Map<String, List<Tag>> {
         if (ids.isEmpty()) return emptyMap()
         val out = HashMap<String, MutableList<Tag>>()

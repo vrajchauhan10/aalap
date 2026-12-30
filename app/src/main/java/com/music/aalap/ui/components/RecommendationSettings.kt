@@ -1,5 +1,6 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
@@ -224,8 +225,8 @@ private fun FeedbackPanel() {
 private fun ClearChip(label: String, accent: Boolean = false, onClear: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.clip(RoundedCornerShape(50))
-            .background(if (accent) com.music.aalap.ui.theme.Saffron.copy(alpha = 0.14f) else com.music.aalap.ui.theme.SurfaceHigh)
+        modifier = Modifier.glass(RoundedCornerShape(50))
+            .background(if (accent) com.music.aalap.ui.theme.Saffron.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
             .clickable { onClear() }.padding(start = 12.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
     ) {
         Text(label, color = if (accent) com.music.aalap.ui.theme.Saffron else com.music.aalap.ui.theme.TextPrimary, fontSize = 13.sp)

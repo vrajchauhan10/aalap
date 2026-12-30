@@ -1,0 +1,123 @@
+package com.music.aalap.ui.theme
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeChild
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+
+/**
+ * The glass, minimal look (the same as the iPhone's): see-through cards and bars with a soft light
+ * at the top edge and a thin bright rim, over [aalapBackdrop]'s saffron glow.
+ *
+ * No live blur of what's behind: Android has no system glass, and blurring the page under every
+ * bar redraws it on each scrolled frame (battery). A see-through fill over a soft, still glow
+ * reads as glass at no extra cost: these are plain fills, drawn like the solid colours before.
+ *
+ * The colours are read from [AalapPalette] while the screen is built, so switching between the
+ * cream and indigo themes restyles every glass surface at once.
+ */
+object Glass {
+    /** The glass itself: the theme's card colour, partly see-through. */
+    val fill: Color get() = if (AalapPalette.isLight) Color(0xA6FFFFFF) else Color(0x9E1C1530)
+    /** The light caught along the top of the glass. */
+    val sheen: Color get() = if (AalapPalette.isLight) Color(0x66FFFFFF) else Color(0x14FFFFFF)
+    /** The rim: brighter at the top, fading toward the bottom. */
+    val rimTop: Color get() = if (AalapPalette.isLight) Color(0xE6FFFFFF) else Color(0x40FFFFFF)
+    val rimBottom: Color get() = if (AalapPalette.isLight) Color(0x1A1A1226) else Color(0x0FFFFFFF)
+}
+
+/**
+ * Glass in [shape]. [tint] washes it with a colour (the mini player takes the cover's), at
+ * [tintAmount]; [strength] makes it more (1.2) or less (0.8) see-through.
+ */
+fun Modifier.glass(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, strength: Float = 1f): Modifier {
+    val base = Glass.fill.let { it.copy(alpha = (it.alpha * strength).coerceIn(0f, 1f)) }
+    val fill = if (tint == null) base else androidx.compose.ui.graphics.lerp(base, tint.copy(alpha = base.alpha), tintAmount)
+    return this
+        .clip(shape)
+        .background(fill)
+        .background(Brush.verticalGradient(0f to Glass.sheen, 0.55f to Color.Transparent))
+        .border(1.dp, Brush.verticalGradient(listOf(Glass.rimTop, Glass.rimBottom)), shape)
+}
+
+/**
+ * Real frosted glass, Android 12 and later: the pages are drawn into one layer ([Modifier.haze]
+ * in App) and the tab bar and mini player blur what's under them ([frosted]). Earlier Android
+ * has no cheap blur, so there they keep the nearly solid glass.
+ */
+object Frost {
+    val on: Boolean get() = android.os.Build.VERSION.SDK_INT >= 31
+    val state = androidx.compose.runtime.staticCompositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
+    /** The blur itself: strong enough that titles scrolling under the bar can't be read through it. */
+    fun style() = dev.chrisbanes.haze.HazeStyle(
+        tint = if (AalapPalette.isLight) Color(0x33FFFFFF) else Color(0x26100B1C),
+        blurRadius = 26.dp,
+        noiseFactor = 0.08f,
+    )
+}
+
+/**
+ * Glass that blurs the page under it where Android can (12+), with a lighter see-through fill
+ * on top; otherwise the nearly solid glass at [solidStrength].
+ */
+@androidx.compose.runtime.Composable
+fun Modifier.frosted(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, solidStrength: Float = 1.45f): Modifier {
+    val state = Frost.state.current
+    return if (Frost.on && state != null) this
+        .hazeChild(state, shape, Frost.style())
+        .glass(shape, tint, tintAmount, strength = 0.55f)
+    else glass(shape, tint, tintAmount, strength = solidStrength)
+}
+
+/**
+ * Room for the clock bar at the top of a page, kept while the player has the clock bar hidden.
+ * The plain padding follows it live, so every page under the player moved up by the bar's height
+ * while it was open and dropped back down in view as it closed (seen on the vivo).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@androidx.compose.runtime.Composable
+fun Modifier.statusBarsSteady(): Modifier =
+    this.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+
+/**
+ * The colour of the song that's playing, for the page's glow: it drifts there over about a second
+ * when the song changes (the mini player sets it, from the colour it already reads off the cover).
+ * Read only while drawing, so the drift repaints the glow without rebuilding any screen.
+ */
+object BackdropTint {
+    val color = androidx.compose.animation.Animatable(Color(0xFFFF8A3D))
+    /** True once a song's colour arrived; before that the glow is plain saffron. */
+    var hasSong = false
+}
+
+/**
+ * The page behind everything: the theme colour with a glow at the top left in the playing song's
+ * colour (saffron before any song) and a gold one at the top right, so the glass above has a
+ * little colour to show through. Nothing animates except that slow drift between songs.
+ */
+fun Modifier.aalapBackdrop(): Modifier {
+    val page = AppBackground
+    val light = AalapPalette.isLight
+    val saffron = Saffron
+    val gold = SaffronGold.copy(alpha = if (light) 0.12f else 0.10f)
+    return this.drawBehind {
+        drawRect(page)
+        // A song's colour, kept a little warm (a third saffron) so the page still feels like Aalap.
+        val song = if (BackdropTint.hasSong) androidx.compose.ui.graphics.lerp(BackdropTint.color.value, saffron, 0.33f) else saffron
+        val tint = song.copy(alpha = if (light) 0.18f else 0.26f)
+        val r1 = size.width * 1.05f
+        drawRect(Brush.radialGradient(listOf(tint, Color.Transparent), center = Offset.Zero, radius = r1))
+        val r2 = size.width * 0.8f
+        drawRect(Brush.radialGradient(listOf(gold, Color.Transparent), center = Offset(size.width, 0f), radius = r2))
+    }
+}

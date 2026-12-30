@@ -1,5 +1,6 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.glass
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,7 +74,7 @@ fun AalapRadioSection() {
     val covers by produceState(emptyList<String>()) { value = withContext(Dispatchers.IO) { AalapRadio.mixCovers(context) } }
     val moods = remember { AalapRadio.moodOrder(context).take(6) }
 
-    fun start(key: String, build: suspend () -> List<SongsModel>) {
+    fun start(key: String, name: String, build: suspend () -> List<SongsModel>) {
         if (loading != null) return
         loading = key
         scope.launch {
@@ -83,8 +84,9 @@ fun AalapRadioSection() {
                 Toast.makeText(context, "Couldn't start this station. Try again in a moment.", Toast.LENGTH_SHORT).show()
                 return@launch
             }
-            player.updateQueue(songs)
-            player.playSongAt(songs, 0, context)
+            // Started as a list, like voice does: if its first song was already loaded (paused),
+            // nothing played.
+            player.playAll(songs, name, context)
         }
     }
 
@@ -113,7 +115,7 @@ fun AalapRadioSection() {
                     title = "${mood.label} Radio",
                     subtitle = mood.blurb,
                     loading = loading == mood.name,
-                    onClick = { start(mood.name) { AalapRadio.moodRadio(context, mood) } },
+                    onClick = { start(mood.name, "${mood.label} Radio") { AalapRadio.moodRadio(context, mood) } },
                 ) { MoodArt(mood) }
             }
         }
@@ -143,7 +145,7 @@ fun AalapRadioSection() {
                             val seed = st.seed
                             // An artist's station grows from your favourite song of theirs, with the engine.
                             if (seed != null) player.playWithRadio(seed, context)
-                            else start(st.id) { AalapRadio.stationSongs(context, st) }
+                            else start(st.id, st.title) { AalapRadio.stationSongs(context, st) }
                         },
                     ) { StationArt(st, i) }
                 }
@@ -161,7 +163,7 @@ private fun Station(
     art: @Composable () -> Unit,
 ) {
     Column(Modifier.width(CARD).clickable(onClick = onClick)) {
-        Box(Modifier.size(CARD).clip(RoundedCornerShape(18.dp)).background(SurfaceHigh)) {
+        Box(Modifier.size(CARD).glass(RoundedCornerShape(18.dp))) {
             art()
             if (loading) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {

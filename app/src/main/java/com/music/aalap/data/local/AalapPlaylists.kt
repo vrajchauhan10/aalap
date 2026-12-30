@@ -29,14 +29,14 @@ object AalapPlaylists {
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
-    private fun SongsModel.toJson() = JSONObject().apply {
-        put("id", id); put("title", title); put("album", album); put("singer", singer); put("cover", coverUri)
-        put("url", url); put("sid", spotifyTrackId); put("explicit", explicit); put("dur", durationMs)
+    internal fun toJson(s: SongsModel) = JSONObject().apply {
+        put("id", s.id); put("title", s.title); put("album", s.album); put("singer", s.singer); put("cover", s.coverUri)
+        put("url", s.url); put("sid", s.spotifyTrackId); put("explicit", s.explicit); put("dur", s.durationMs)
     }
 
-    private fun JSONObject.toSong() = SongsModel(
-        getInt("id"), optString("title"), optString("album"), optString("singer"), optString("cover"),
-        optString("url"), optString("sid"), optBoolean("explicit"), optInt("dur"),
+    internal fun toSong(o: JSONObject) = SongsModel(
+        o.getInt("id"), o.optString("title"), o.optString("album"), o.optString("singer"), o.optString("cover"),
+        o.optString("url"), o.optString("sid"), o.optBoolean("explicit"), o.optInt("dur"),
     )
 
     @Synchronized
@@ -45,20 +45,30 @@ object AalapPlaylists {
         (0 until a.length()).map { i ->
             a.getJSONObject(i).let { o ->
                 val s = o.optJSONArray("songs") ?: JSONArray()
-                Playlist(o.getString("id"), o.optString("name"), o.optLong("created"), (0 until s.length()).map { s.getJSONObject(it).toSong() })
+                Playlist(o.getString("id"), o.optString("name"), o.optLong("created"), (0 until s.length()).map { toSong(s.getJSONObject(it)) })
             }
         }
     }.getOrDefault(emptyList())
 
     fun get(c: Context, id: String): Playlist? = all(c).firstOrNull { it.id == id }
 
+    /** Playlists brought by your Google sign-in: saved without being noted as a change you made. */
+    internal fun replaceFromCloud(c: Context, list: List<Playlist>) = write(c, list)
+
     @Synchronized
     private fun save(c: Context, list: List<Playlist>) {
+        val before = all(c)
+        write(c, list)
+        com.music.aalap.data.cloud.CloudLibrary.playlistsChanged(c, before, list)
+    }
+
+    @Synchronized
+    private fun write(c: Context, list: List<Playlist>) {
         val a = JSONArray()
         list.forEach { p ->
             a.put(JSONObject().apply {
                 put("id", p.id); put("name", p.name); put("created", p.createdAt)
-                put("songs", JSONArray().also { s -> p.songs.forEach { s.put(it.toJson()) } })
+                put("songs", JSONArray().also { s -> p.songs.forEach { s.put(toJson(it)) } })
             })
         }
         prefs(c).edit().putString("list", a.toString()).commit()

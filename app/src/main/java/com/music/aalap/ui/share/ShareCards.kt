@@ -83,21 +83,114 @@ object ShareCards {
         return bmp
     }
 
+    /** The poster's background, chosen in the share sheet as on Spotify. */
+    enum class PosterStyle { COVER, BLUR, NIGHT }
+
+    /** The cover's dark vibrant colour (the poster's glow), or a warm brown. */
+    fun coverColor(artwork: Bitmap?): Int = artwork?.let {
+        runCatching { androidx.palette.graphics.Palette.from(it).generate().getDarkVibrantColor(0xFF3A1A08.toInt()) }.getOrNull()
+    } ?: 0xFF3A1A08.toInt()
+
+    private fun shade(c: Int, f: Float): Int = android.graphics.Color.rgb(
+        (android.graphics.Color.red(c) * f).toInt(), (android.graphics.Color.green(c) * f).toInt(), (android.graphics.Color.blue(c) * f).toInt(),
+    )
+
+    /** "crafted by V" (the splash's own signature picture), [w] pixels wide, centred at [cx], bottom at [bottom]. */
+    private fun Canvas.signature(ctx: Context, cx: Float, bottom: Float, w: Float, alpha: Int = 235) {
+        val sig = android.graphics.BitmapFactory.decodeResource(ctx.resources, R.drawable.splash_signature) ?: return
+        val h = w * sig.height / sig.width
+        drawBitmap(sig, null, RectF(cx - w / 2, bottom - h, cx + w / 2, bottom), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.alpha = alpha })
+    }
+
+    private fun Canvas.cover(artwork: Bitmap?, rect: RectF, radius: Float, topOnly: Boolean = false) {
+        val path = android.graphics.Path().apply {
+            if (topOnly) addRoundRect(rect, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f), android.graphics.Path.Direction.CW)
+            else addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW)
+        }
+        if (artwork == null) { drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A2140.toInt() }); return }
+        val shader = android.graphics.BitmapShader(artwork, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        val scale = maxOf(rect.width() / artwork.width, rect.height() / artwork.height)
+        shader.setLocalMatrix(android.graphics.Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(rect.left + (rect.width() - artwork.width * scale) / 2f, rect.top + (rect.height() - artwork.height * scale) / 2f)
+        })
+        drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader })
+    }
+
     /**
-     * A "now listening" card: the artwork large and rounded on a gradient taken from
-     * the artwork itself, with the title, artist and the Aalap mark.
+     * The song poster for stories (1080×1920), laid out as Spotify's: one card in the middle with
+     * the cover on top and the song and artist on a panel in the cover's colour, Aalap's mark on
+     * the card, and "crafted by V" at the foot. [style] picks the background.
      */
-    fun songCard(ctx: Context, artwork: Bitmap?, title: String, artist: String): Bitmap {
+    fun songCard(ctx: Context, artwork: Bitmap?, title: String, artist: String, style: PosterStyle = PosterStyle.COVER): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
-        val accent = artwork?.let {
-            runCatching { androidx.palette.graphics.Palette.from(it).generate().getDarkVibrantColor(0xFF3A1A08.toInt()) }.getOrNull()
-        } ?: 0xFF3A1A08.toInt()
+        val accent = coverColor(artwork)
         Canvas(bmp).apply {
-            background(accent)
-            drawText("NOW LISTENING", 110f, 260f, text(ctx, 40f, GOLD, true))
-            val size = 860f
-            val left = (W - size) / 2f
-            val top = 340f
+            when (style) {
+                PosterStyle.COVER -> {
+                    val p = Paint().apply { shader = LinearGradient(0f, 0f, 0f, H.toFloat(), shade(accent, 1.25f).let { lift(it) }, shade(accent, 0.55f), Shader.TileMode.CLAMP) }
+                    drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
+                }
+                PosterStyle.BLUR -> {
+                    // A cheap, strong blur: the cover shrunk to a few pixels and stretched back.
+                    if (artwork != null) {
+                        val tiny = Bitmap.createScaledBitmap(artwork, 12, 21, true)
+                        drawBitmap(tiny, null, RectF(0f, 0f, W.toFloat(), H.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+                    } else drawColor(accent)
+                    drawColor(0x59000000)
+                }
+                PosterStyle.NIGHT -> background(0xFF241A35.toInt())
+            }
+            // The card.
+            val cw = 820f; val left = (W - cw) / 2f; val panel = 300f
+            val top = (H - (cw + panel)) / 2f - 40f
+            val card = RectF(left, top, left + cw, top + cw + panel)
+            drawRoundRect(RectF(card.left, card.top + 18f, card.right, card.bottom + 18f), 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40000000 })
+            drawRoundRect(card, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (style == PosterStyle.NIGHT) 0xFF16101F.toInt() else shade(accent, 0.62f) })
+            cover(artwork, RectF(left, top, left + cw, top + cw), 48f, topOnly = true)
+            val tx = left + 56f; val tw = (cw - 112f).toInt()
+            var y = top + cw + 42f
+            y += block(title, text(ctx, 62f, 0xFFFFFFFF.toInt(), true), tx, y, tw, maxLines = 2)
+            block(artist, text(ctx, 40f, 0xFFE6DDF2.toInt(), false), tx, y + 4f, tw - 150, maxLines = 1)
+            // Aalap's icon, bottom-right of the card (Spotify puts its mark on the card too).
+            androidx.core.content.ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)?.let { icon ->
+                val r = 40f; val cx = card.right - 56f - r; val cy = card.bottom - 46f - r
+                save()
+                val box = RectF(cx - r, cy - r, cx + r, cy + r)
+                clipPath(android.graphics.Path().apply { addRoundRect(box, r * 0.46f, r * 0.46f, android.graphics.Path.Direction.CW) })
+                icon.setBounds(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
+                icon.draw(this)
+                restore()
+            }
+            signature(ctx, W / 2f, H - 90f, 560f, alpha = 255)
+        }
+        return bmp
+    }
+
+    /** Lifts very dark cover colours so the poster still glows. */
+    private fun lift(c: Int): Int {
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(c, hsv)
+        hsv[2] = hsv[2].coerceAtLeast(0.32f)
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+
+    /**
+     * What's drawn over the song's moving video in a story video (720×1280, see [StoryShare]):
+     * see-through in the middle so the video shows, darker at the top and bottom so the words
+     * read, with the cover, title, artist and Aalap's name. No link, as a Spotify story share.
+     */
+    fun videoOverlay(ctx: Context, artwork: Bitmap?, title: String, artist: String): Bitmap {
+        val w = 720; val h = 1280
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).apply {
+            drawRect(0f, 0f, w.toFloat(), 260f, Paint().apply {
+                shader = LinearGradient(0f, 0f, 0f, 260f, 0x99000000.toInt(), 0x00000000, Shader.TileMode.CLAMP)
+            })
+            drawRect(0f, 620f, w.toFloat(), h.toFloat(), Paint().apply {
+                shader = LinearGradient(0f, 620f, 0f, h.toFloat(), 0x00000000, 0xE6000000.toInt(), Shader.TileMode.CLAMP)
+            })
+            drawText("NOW LISTENING", 56f, 120f, text(ctx, 26f, GOLD, true))
+            val size = 176f; val left = 56f; val top = 900f
             val rect = RectF(left, top, left + size, top + size)
             if (artwork != null) {
                 val shader = android.graphics.BitmapShader(artwork, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
@@ -106,14 +199,25 @@ object ShareCards {
                     setScale(scale, scale)
                     postTranslate(left + (size - artwork.width * scale) / 2f, top + (size - artwork.height * scale) / 2f)
                 })
-                drawRoundRect(rect, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
+                drawRoundRect(rect, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader })
             } else {
-                drawRoundRect(rect, 48f, 48f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A2140.toInt() })
+                drawRoundRect(rect, 22f, 22f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2A2140.toInt() })
             }
-            var y = top + size + 70f
-            y += block(title, text(ctx, 78f, 0xFFFFFFFF.toInt(), true), 110f, y, W - 220, maxLines = 2)
-            block(artist, text(ctx, 44f, MUTED, false), 110f, y + 10f, W - 220, maxLines = 2)
-            footer(ctx)
+            val tx = left + size + 28f; val tw = (w - tx - 48f).toInt()
+            val used = block(title, text(ctx, 40f, 0xFFFFFFFF.toInt(), true), tx, top + 8f, tw, maxLines = 2)
+            block(artist, text(ctx, 28f, MUTED, false), tx, top + 16f + used, tw, maxLines = 2)
+            // Aalap's icon and name, as on the picture card.
+            val cx = 90f; val cy = h - 92f; val r = 34f
+            androidx.core.content.ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)?.let { icon ->
+                save()
+                val box = RectF(cx - r, cy - r, cx + r, cy + r)
+                clipPath(android.graphics.Path().apply { addRoundRect(box, r * 0.46f, r * 0.46f, android.graphics.Path.Direction.CW) })
+                icon.setBounds(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
+                icon.draw(this)
+                restore()
+            }
+            drawText("Aalap", cx + 52f, cy + 12f, text(ctx, 34f, 0xFFFFFFFF.toInt(), true))
+            signature(ctx, w - 56f - 120f, h - 64f, 240f)
         }
         return bmp
     }

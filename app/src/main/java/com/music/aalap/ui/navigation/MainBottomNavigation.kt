@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,6 +53,10 @@ import com.music.aalap.ui.theme.Hairline
 import com.music.aalap.ui.theme.OnSaffron
 import com.music.aalap.ui.theme.Saffron
 import com.music.aalap.ui.theme.Surface
+import com.music.aalap.ui.theme.glass
+import com.music.aalap.ui.theme.frosted
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.navigationBars
 import com.music.aalap.ui.theme.TextMuted
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -82,7 +87,9 @@ fun MainBottomNavigation(navController: NavHostController, bottomBarState: Mutab
                 contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, AppBackground)))
+                    // A soft fade under the bar so the gesture area isn't busy; light where the bar
+                    // is real glass, or the blur would be painted over.
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, if (com.music.aalap.ui.theme.Frost.on) AppBackground.copy(alpha = 0.55f) else AppBackground)))
             ) {
                 Column(modifier = Modifier.navigationBarsPadding()) {
 
@@ -96,8 +103,19 @@ fun MainBottomNavigation(navController: NavHostController, bottomBarState: Mutab
                     )
 
                     val navStack by navController.currentBackStackEntryAsState()
-                    val currentRoute = navStack?.destination?.route
+                    // The player, queue and pages over the player are layers over the tab you came
+                    // from: keep that tab lit (it went dark and grew back each time the player closed).
+                    val route = navStack?.destination?.route
+                    val lastTab = remember { arrayOfNulls<String>(1) }
+                    if (route != null && route != Routes.Player.route && route != Routes.Queue.route && !route.startsWith(PlayerReturn.ROUTE)) lastTab[0] = route
+                    val currentRoute = lastTab[0] ?: route
                     val barShape = RoundedCornerShape(32.dp)
+                    // The bar sinks below the screen as the player grows out of the mini player
+                    // (it showed over the player's buttons for the whole movement), and rises back
+                    // as the player goes down. A move of its place only: nothing is rebuilt.
+                    val sinkBy = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this) + 24.dp.roundToPx()
+                    }
 
                     // Aalap's floating tab bar: a rounded capsule above the gesture area,
                     // where the active tab grows into a saffron pill with its label.
@@ -105,13 +123,20 @@ fun MainBottomNavigation(navController: NavHostController, bottomBarState: Mutab
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .layout { m, c ->
+                                val p = m.measure(c)
+                                layout(p.width, p.height) {
+                                    val r = com.music.aalap.ui.navigation.SheetCover.rise
+                                    p.placeRelativeWithLayer(0, ((p.height + sinkBy) * r).toInt()) { alpha = 1f - r * 0.7f }
+                                }
+                            }
                             .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 10.dp)
                             .fillMaxWidth()
                             .height(62.dp)
-                            .shadow(16.dp, barShape, ambientColor = Color.Black, spotColor = Color.Black)
-                            .clip(barShape)
-                            .background(Surface)
-                            .border(1.dp, Hairline, barShape),
+                            // Frosted glass: the page scrolling under it is blurred (Android 12+).
+                            // Older phones: nearly solid (~90%), as at the cards' 62% song titles
+                            // showed through the tab labels (checked on the vivo).
+                            .frosted(barShape, solidStrength = 1.45f),
                     ) {
                         navItems.forEach { item ->
                             NavTab(

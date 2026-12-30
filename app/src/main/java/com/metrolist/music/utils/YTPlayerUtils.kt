@@ -52,6 +52,8 @@ object YTPlayerUtils {
     private val MAIN_CLIENT: YouTubeClient = ANDROID_MUSIC
 
     private val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> = arrayOf(
+        // First: whole files with no token or JavaScript (see YouTubeClient.VISIONOS).
+        com.metrolist.innertube.models.YouTubeClient.VISIONOS,
         TVHTML5,
         ANDROID_VR_1_65_10,
         ANDROID_VR_1_43_32,

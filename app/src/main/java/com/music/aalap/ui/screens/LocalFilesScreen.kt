@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -411,7 +412,7 @@ private fun ShuffleButton(onClick: () -> Unit) {
 private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         label, color = if (selected) com.music.aalap.ui.theme.OnSaffron else com.music.aalap.ui.theme.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (selected) Green else com.music.aalap.ui.theme.SurfaceHigh)
+        modifier = Modifier.glass(RoundedCornerShape(50)).background(if (selected) Green else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
@@ -488,8 +489,8 @@ private fun LocalSongRow(
                             format,
                             color = if (lossless) Color.Black else com.music.aalap.ui.theme.TextMuted,
                             fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(end = 6.dp).clip(RoundedCornerShape(3.dp))
-                                .background(if (lossless) Green else com.music.aalap.ui.theme.SurfaceHigh).padding(horizontal = 4.dp, vertical = 1.dp),
+                            modifier = Modifier.padding(end = 6.dp).glass(RoundedCornerShape(3.dp))
+                                .background(if (lossless) Green else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 4.dp, vertical = 1.dp),
                         )
                     }
                     Text(
@@ -553,8 +554,8 @@ private fun ImportButton(
         fontWeight = FontWeight.Bold,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (enabled) container else com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(50))
+            .background(if (enabled) container else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(enabled = enabled) { onClick() }
             .padding(vertical = 12.dp),
     )

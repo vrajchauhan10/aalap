@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.aalapBackdrop
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -132,13 +134,20 @@ fun WelcomeScreen(navController: NavController) {
                 if (!typing) Spacer(Modifier.height(14.dp))
                 if (!typing) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (f in listOf("Smart radio", "Blend with friends", "Ask Aalap")) {
-                        Text(f, color = TextPrimary, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(50))
-                            .background(Surface.copy(alpha = 0.8f)).border(1.dp, Hairline, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
+                        Text(f, color = TextPrimary, fontSize = 12.sp, modifier = Modifier.glass(RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp))
                     }
                 }
             }
             Spacer(Modifier.height(if (typing) 16.dp else 34.dp))
 
+            if (com.music.aalap.data.cloud.CloudLibrary.available && !typing) {
+                com.music.aalap.ui.components.GoogleButton(Modifier.arrive(2)) { who ->
+                    setAalapAccount(context, name.ifBlank { who.name }, who.email)
+                    if (addingLater) navController.popBackStack()
+                    else navController.navigate(Routes.MusicSource.route) { popUpTo(Routes.Login.route) { inclusive = true } }
+                }
+                Text("or", color = TextMuted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+            }
             Column(Modifier.arrive(2)) {
                 AalapField(name, "Your name", KeyboardType.Text, ImeAction.Next) { name = it; error = "" }
                 Spacer(Modifier.height(12.dp))
@@ -169,7 +178,9 @@ fun WelcomeScreen(navController: NavController) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Your name and email stay on this phone.",
+                    if (com.music.aalap.data.cloud.CloudLibrary.available)
+                        "With Google, your likes and playlists are saved to your account. Without it, everything stays on this phone."
+                    else "Your name and email stay on this phone.",
                     color = TextMuted.copy(alpha = 0.8f), fontSize = 11.sp, textAlign = TextAlign.Center,
                 )
             }
@@ -229,7 +240,7 @@ fun ConnectServicesScreen(navController: NavController) {
     var appleDialog by remember { mutableStateOf(false) }
 
     // The list scrolls; the Start button stays on screen at the bottom.
-    Column(Modifier.fillMaxSize().background(AppBackground).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().aalapBackdrop().statusBarsPadding().navigationBarsPadding()) {
     Column(
         modifier = Modifier
             .weight(1f)
@@ -261,7 +272,7 @@ fun ConnectServicesScreen(navController: NavController) {
         ) { navController.navigate("${Routes.YouTubeLogin.route}?next=") }
 
         StepLabel("Backup sources · no login")
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).border(1.dp, Hairline, RoundedCornerShape(18.dp))) {
+        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp))) {
             ServiceLine(
                 logo = R.drawable.ic_brand_jiosaavn, name = "JioSaavn",
                 status = "Plays in 320 kbps when YouTube can't", switch = saavnOn,
@@ -274,7 +285,7 @@ fun ConnectServicesScreen(navController: NavController) {
         }
 
         StepLabel("Bring your taste · optional")
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).border(1.dp, Hairline, RoundedCornerShape(18.dp))) {
+        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp))) {
             ServiceLine(
                 logo = R.drawable.ic_brand_apple_music, name = "Apple Music",
                 status = if (appleCount > 0) "$appleCount songs imported" else "Import your library so recommendations know you",
@@ -285,7 +296,7 @@ fun ConnectServicesScreen(navController: NavController) {
         Spacer(Modifier.height(16.dp))
     }
 
-    Column(Modifier.fillMaxWidth().background(AppBackground).padding(horizontal = 22.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp)) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -335,8 +346,7 @@ private fun SignInRow(logo: Int, name: String, tag: String, role: String, connec
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Surface)
+            .glass(RoundedCornerShape(18.dp))
             .border(1.dp, if (connected) Saffron.copy(alpha = 0.5f) else Hairline, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(14.dp),

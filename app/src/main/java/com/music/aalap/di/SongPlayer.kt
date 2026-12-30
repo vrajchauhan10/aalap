@@ -1946,6 +1946,14 @@ object SongPlayer {
             if (isPlaying) appCtx?.let { com.music.aalap.ui.notification.StartupService.stop(it) }
         }
 
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            watchNudge.trySend(Unit)
+        }
+
+        override fun onPlaybackParametersChanged(p: androidx.media3.common.PlaybackParameters) {
+            watchNudge.trySend(Unit)
+        }
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!playWhenReady && switchPause) return
             // Paused by Android mid-blend (another app took the audio, headphones or Bluetooth
@@ -2289,21 +2297,30 @@ object SongPlayer {
      *  current track approaches its end. */
     private var posSaveTick = 0
 
+    /** Wakes the watcher early: you jumped in the song, or another one started. */
+    private val watchNudge = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
     private fun startPositionWatch() {
         positionWatchJob?.cancel()
         positionWatchJob = scope.launch {
             var nearEnd = false
+            var wait = 1_000L
             while (isActive) {
                 // Paused, stopped or loading: nothing to watch (a pause saves the position by
                 // itself). It woke every second for as long as the player existed.
-                if (!playerPlaying.value) { playerPlaying.first { it }; nearEnd = false }
+                if (!playerPlaying.value) { playerPlaying.first { it }; nearEnd = false; wait = 1_000L }
                 // Once a second, four times a second only near a song's end (crossfade and the
-                // gapless hand-over need it there): fewer wake-ups, less heat in the background.
-                kotlinx.coroutines.delay(if (nearEnd) 250 else 1_000)
+                // gapless hand-over need it there); with the screen off it rests longer until the
+                // end is close (see WatchPace). Seeking or a new song wakes it at once.
+                kotlinx.coroutines.withTimeoutOrNull(wait) { watchNudge.receive() }
                 val ctx = appCtx ?: continue
-                nearEnd = player?.let { p -> withContext(Dispatchers.Main) { p.duration > 0 && p.duration - p.currentPosition < 20_000 } } ?: false
+                val (left, speed) = player?.let { p -> withContext(Dispatchers.Main) {
+                    (if (p.duration > 0) p.duration - p.currentPosition else null) to p.playbackParameters.speed
+                } } ?: (null to 1f)
+                wait = WatchPace.waitMs(left, speed, com.music.aalap.MyApplication.isInForeground)
+                nearEnd = left != null && left < WatchPace.NEAR_END_MS
                 // Persist the position every few seconds so a relaunch resumes mid-track.
-                if (++posSaveTick % (if (nearEnd) 12 else 4) == 0 && !webPlaybackActive()) {
+                if ((++posSaveTick % (if (nearEnd) 12 else 4) == 0 || wait > 2_000) && !webPlaybackActive()) {
                     withContext(Dispatchers.Main) { if (player?.isPlaying == true) savePosition() }
                 }
                 if (isCrossfading) continue

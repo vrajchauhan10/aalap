@@ -95,6 +95,20 @@ docs/recommendation/schema.sql
 | Surprise | New to you, by an artist you don't usually play, and fits the session (≥ 0.65): +0.12 (more on Surprise me) up to the dial's share. |
 | Blend | `Blend`: a taste code (top artists, feels, languages, 25 favourites; gzip + base64) to share; from a friend's code, a playlist of your songs that fit them, theirs that fit you, and new songs after artists you share. |
 
+### Languages and artists (Dec 2026, `engine/Affinity.kt`)
+
+| Part | How |
+|---|---|
+| A song's language | `LanguageGuess.resolve`: service label → "(Telugu)" in the title → script → its singer, only if ≥ 70% of their known songs are in one language → singers known for one language → title words → language playlists → the singer's most common language. Urdu is Hindi everywhere. (`VibeStore.vibes` used to save a rougher guess first, which hid this one.) |
+| Languages you like | Every play counts, not just songs a service labelled; a skip takes off half of what a full listen adds. 65% overall + 35% this time of day (once 15 plays at this time are known). |
+| Favourites per language | Each language (5+ finished songs) has its own artist scale: your top Punjabi artist scores 0.85 in Punjabi even when Hindi artists have ten times the plays. |
+| Artists who belong together | `ArtistLinks`: shared songs (1.0 each) and songs finished one after the other within 30 min (0.5), `√(w/(w+2) × w/smaller artist's total)`, at most 12 per artist. Popular artists meeting by chance stay under 0.15. Adds up to 0.08 to a pick close to the artist you started with; lifts an unplayed artist's taste to at most 0.6 of the favourite they're close to (not if you skip them ≥ 40%). |
+| Eras and genres | What you finish vs skip among the last 600 plays, from playlist labels; 6% and 8% of taste. Worked out at most every 6 h. |
+| Same artist all day | 6+ plays in 12 h ×0.85, 12+ ×0.7; never for the artist you started with. |
+| Artist skips | Fade over 60 days and need evidence: skips / (plays + 2). |
+
+Runs inside the existing taste rebuild (no new network, no new database tables).
+
 ### The session
 
 The session is the song you chose (counts most, 1.2), the songs you played in the
@@ -180,6 +194,14 @@ The scenario test simulates 15 genres and a listener whose likes lean to romanti
 Bollywood, runs the old and the new engine many times, and writes the comparison to
 `app/build/reports/reco-scenarios.md` (same feel, tempo gap, language, liked share,
 artist repeats; tapping in Liked Songs; skipping; a new listener; the known/new/trending mix).
+
+## Dec 2026: larger training (shared, both phones)
+- Each mood / era / genre feed is searched three ways ("romantic hindi songs", "best …", "top … hits") and
+  reads 12 playlists on Wi-Fi (100 songs each). Each round reads the next 12, so rounds add new songs.
+- Labels are votes: one playlist 0.7, each further one +0.15, at most 1.3.
+- Until 60,000 songs are known, a new round can start every 6 hours on Wi-Fi (your languages only).
+- The measured sound beats a playlist's label when they clearly disagree (calm song on a gym playlist).
+- Debug `/knowledge` reports songs known, labelled shares and a blind mood test.
 
 ## Nov 2026 rules (9.2)
 - Languages are a hard rule everywhere (Off/Low/Medium/High per language, chosen before entry);

@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import com.music.aalap.ui.components.pressSquish
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -188,7 +189,7 @@ fun MadeForYouSection(mixes: List<HomeMixes.Mix>) {
         items(mixes.size) { i ->
             val m = mixes[i]
             Column(Modifier.width(150.dp).clickable { player.updateQueue(m.songs); player.playSongAt(m.songs, 0, context) }) {
-                Box(Modifier.size(150.dp).clip(RoundedCornerShape(18.dp)).background(SurfaceHigh)) {
+                Box(Modifier.size(150.dp).glass(RoundedCornerShape(18.dp))) {
                     Collage(m.covers, 150)
                     Text(
                         m.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
@@ -245,7 +246,7 @@ fun ArtistRadiosSection(artists: List<ArtistsModel>) {
                     scope.launch {
                         val songs = withContext(Dispatchers.IO) { runCatching { HomeMixes.artistRadio(context, a) }.getOrDefault(emptyList()) }
                         loading = null
-                        if (songs.isNotEmpty()) { player.updateQueue(songs); player.playSongAt(songs, 0, context) }
+                        if (songs.isNotEmpty()) player.playAll(songs, "${a.name} radio", context)
                     }
                 },
             ) {
@@ -314,8 +315,7 @@ private fun ReleaseRadarCard(songs: List<SongsModel>) {
             .clip(RoundedCornerShape(18.dp))
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF3A1F5C), Color(0xFF7A2E4F))))
             .clickable {
-                com.music.aalap.data.recommendation.PlayContext.playingList(songs, "Release Radar")
-                player.updateQueue(songs); player.playSongAt(songs, 0, context)
+                player.playAll(songs, "Release Radar", context)
             }
             .padding(12.dp),
     ) {

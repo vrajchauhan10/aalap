@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,9 +95,7 @@ fun ConnectedServicesSection(navController: NavController) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Surface)
-            .border(1.dp, Hairline, RoundedCornerShape(20.dp)),
+            .glass(RoundedCornerShape(20.dp)),
     ) {
         ServiceLine(
             logo = com.music.aalap.R.drawable.ic_brand_spotify,
@@ -241,7 +240,7 @@ internal fun AppleMusicImportDialog(onDismiss: () -> Unit, onImported: (Int) -> 
 @Composable
 private fun GuideStep(title: String, body: String) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceHigh).padding(12.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(14.dp)).padding(12.dp),
     ) {
         Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
@@ -268,9 +267,7 @@ fun YourTasteSection() {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Surface)
-            .border(1.dp, Hairline, RoundedCornerShape(20.dp))
+            .glass(RoundedCornerShape(20.dp))
             .padding(16.dp),
     ) {
         Text(
@@ -318,9 +315,7 @@ fun PickScoreSection() {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Surface)
-            .border(1.dp, Hairline, RoundedCornerShape(20.dp))
+            .glass(RoundedCornerShape(20.dp))
             .padding(16.dp),
     ) {
         Text(
@@ -342,7 +337,7 @@ fun PickScoreSection() {
 @Composable
 private fun ScoreTile(label: String, value: String, before: String, good: Boolean, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(com.music.aalap.ui.theme.SurfaceHigh).padding(vertical = 12.dp, horizontal = 10.dp),
+        modifier.glass(RoundedCornerShape(14.dp)).padding(vertical = 12.dp, horizontal = 10.dp),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {
         Text(value, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)

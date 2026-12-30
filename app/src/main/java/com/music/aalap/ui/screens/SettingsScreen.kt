@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.aalapBackdrop
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.layout.positionInParent
@@ -97,7 +99,9 @@ fun SettingsScreen(navController: NavController) {
     val context = LocalContext.current
 
     Scaffold(
-        containerColor = AppBackground,
+        // The glowing page (in the playing song's colour) behind see-through glass cards.
+        modifier = Modifier.aalapBackdrop(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("Profile", color = com.music.aalap.ui.theme.TextPrimary, fontWeight = FontWeight.Bold) },
@@ -112,7 +116,7 @@ fun SettingsScreen(navController: NavController) {
                             .clickable { navController.popBackStack() }
                     )
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = AppBackground)
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         }
     ) { padding ->
@@ -172,7 +176,9 @@ fun AppSettingsScreen(navController: NavController) {
     }
 
     Scaffold(
-        containerColor = AppBackground,
+        // The glowing page (in the playing song's colour) behind see-through glass cards.
+        modifier = Modifier.aalapBackdrop(),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("Settings", color = com.music.aalap.ui.theme.TextPrimary, fontWeight = FontWeight.Bold) },
@@ -187,7 +193,7 @@ fun AppSettingsScreen(navController: NavController) {
                             .clickable { navController.popBackStack() }
                     )
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = AppBackground)
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
             )
         }
     ) { padding ->
@@ -252,6 +258,7 @@ fun AppSettingsScreen(navController: NavController) {
             }
 
             SectionTitle("Backup")
+            if (com.music.aalap.data.cloud.CloudLibrary.available) GoogleLibraryRow()
             BackupRows()
 
             SectionTitle("Notifications")
@@ -372,8 +379,7 @@ fun AppSettingsScreen(navController: NavController) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(com.music.aalap.ui.theme.Surface)
+                        .glass(RoundedCornerShape(8.dp))
                         .clickable {
                             selectedLanguage = code
                             setLyricTranslateLang(context, code)
@@ -531,7 +537,7 @@ private fun ProfileQuickTiles(navController: NavController) {
     @Composable
     fun Tile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.painter.Painter, modifier: Modifier, onClick: () -> Unit) {
         Column(
-            modifier.clip(RoundedCornerShape(18.dp)).background(com.music.aalap.ui.theme.Surface).clickable(onClick = onClick).padding(14.dp),
+            modifier.glass(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(14.dp),
         ) {
             Icon(icon, contentDescription = null, tint = AppPalette, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(8.dp))
@@ -620,6 +626,30 @@ private fun BackgroundPlaybackRow() {
             )
         }
     }
+}
+
+/** Likes and playlists saved with a Google sign-in: sign in, or who is signed in and how it's going. */
+@Composable
+private fun GoogleLibraryRow() {
+    val context = LocalContext.current
+    val cloud = com.music.aalap.data.cloud.CloudLibrary
+    val state by cloud.state.collectAsState()
+    var on by remember { mutableStateOf(cloud.signedIn(context)) }
+    if (!on || state == com.music.aalap.data.cloud.CloudLibrary.State.SIGN_IN_AGAIN) {
+        com.music.aalap.ui.components.GoogleButton(Modifier.padding(vertical = 8.dp)) { on = true }
+        Text(
+            if (on) "Google needs you to sign in again to keep saving."
+            else "Saves your likes and Aalap playlists to your Google account, so they come back on a new phone",
+            color = com.music.aalap.ui.theme.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    } else NavRow(
+        "Saved to ${cloud.email(context)}",
+        when (state) {
+            com.music.aalap.data.cloud.CloudLibrary.State.SYNCING -> "Saving your likes and playlists…"
+            com.music.aalap.data.cloud.CloudLibrary.State.OFFLINE -> "Couldn't save just now. It tries again when Aalap opens."
+            else -> "Likes and Aalap playlists are saved. Tap to stop saving on this phone (nothing is deleted)."
+        },
+    ) { cloud.signOut(context); on = false }
 }
 
 /**
@@ -733,8 +763,8 @@ private fun AppUpdateRow() {
         modifier = Modifier
             .padding(top = 10.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (available != null) com.music.aalap.ui.theme.Saffron.copy(alpha = 0.16f) else com.music.aalap.ui.theme.Surface)
+            .glass(RoundedCornerShape(14.dp))
+            .background(if (available != null) com.music.aalap.ui.theme.Saffron.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
             .clickable {
                 if (available != null) {
                     // Already downloading: the row shows the progress, no second prompt.
@@ -816,8 +846,7 @@ private fun OfflineStorageCard() {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(com.music.aalap.ui.theme.Surface)
+            .glass(RoundedCornerShape(16.dp))
             .padding(14.dp),
     ) {
         Row(Modifier.fillMaxWidth()) {
@@ -825,7 +854,7 @@ private fun OfflineStorageCard() {
             Text(sizeLabel, color = AppPalette, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(com.music.aalap.ui.theme.SurfaceHigh)) {
+        Box(Modifier.fillMaxWidth().height(6.dp).glass(RoundedCornerShape(3.dp))) {
             Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(RoundedCornerShape(3.dp)).background(AppPalette))
         }
         Spacer(Modifier.height(6.dp))
@@ -949,9 +978,7 @@ private fun SettingsSearchField(query: String, onChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(com.music.aalap.ui.theme.Surface)
-            .border(1.dp, com.music.aalap.ui.theme.Hairline, RoundedCornerShape(26.dp))
+            .glass(RoundedCornerShape(26.dp))
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         Icon(Icons.Default.Search, contentDescription = null, tint = com.music.aalap.ui.theme.TextMuted, modifier = Modifier.size(20.dp))
@@ -991,8 +1018,7 @@ private fun SettingsSearchResults(query: String, onPick: (SettingEntry) -> Unit)
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(com.music.aalap.ui.theme.Surface)
+                    .glass(RoundedCornerShape(14.dp))
                     .clickable { keyboard?.hide(); focus.clearFocus(); onPick(e) }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
@@ -1057,8 +1083,8 @@ private fun QualityPicker(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(50))
-                        .background(if (isSel) AppPalette else com.music.aalap.ui.theme.SurfaceHigh)
+                        .glass(RoundedCornerShape(50))
+                        .background(if (isSel) AppPalette else androidx.compose.ui.graphics.Color.Transparent)
                         .clickable { onSelect(q) }
                         .padding(vertical = 9.dp),
                 ) {
@@ -1311,9 +1337,7 @@ private fun BatteryTip() {
         Modifier
             .fillMaxWidth()
             .padding(top = 16.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(com.music.aalap.ui.theme.Surface)
-            .border(1.dp, com.music.aalap.ui.theme.Hairline, RoundedCornerShape(20.dp))
+            .glass(RoundedCornerShape(20.dp))
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

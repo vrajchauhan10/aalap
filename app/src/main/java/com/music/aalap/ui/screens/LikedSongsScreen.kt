@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.layout.statusBarsPadding
 import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -188,7 +190,7 @@ fun LikedSongsScreen(navController: NavController) {
                                 ),
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Spacer(modifier = Modifier.statusBarsPadding().height(56.dp))
+                            Spacer(modifier = Modifier.statusBarsSteady().height(56.dp))
 
                             Box(
                                 modifier = Modifier
@@ -398,7 +400,7 @@ private fun LikedFilters(
             decorationBox = { field ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(com.music.aalap.ui.theme.SurfaceHigh).padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.glass(RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Icon(Icons.Default.Search, contentDescription = null, tint = com.music.aalap.ui.theme.TextMuted, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -440,8 +442,8 @@ private fun LikedChip(text: String, selected: Boolean, onClick: () -> Unit) {
         color = if (selected) com.music.aalap.ui.theme.OnSaffron else com.music.aalap.ui.theme.TextPrimary,
         fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) com.music.aalap.ui.theme.Saffron else com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(50))
+            .background(if (selected) com.music.aalap.ui.theme.Saffron else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
     )

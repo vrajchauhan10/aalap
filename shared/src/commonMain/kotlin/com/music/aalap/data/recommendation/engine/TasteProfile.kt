@@ -10,7 +10,11 @@ import kotlin.math.max
  *    or skipped (a skip counts against the artist),
  *  - replays of the same song,
  *  - liked songs, followed artists and imported favourites,
- *  - the languages you finish songs in (Hindi, Punjabi, Gujarati, English…),
+ *  - the languages you finish (and skip) songs in, overall and at this time of day,
+ *  - your favourite artists within each language, so a big Hindi favourite doesn't drown
+ *    out the Punjabi artists you love,
+ *  - artists close to your favourites ([ArtistLinks]), so a new singer can still fit you,
+ *  - the eras and genres you finish,
  *  - what you play at this time of day (morning vs late night),
  *  - how often you skip an artist.
  *
@@ -38,6 +42,16 @@ class TasteProfile(
     val heard: Set<String> = emptySet(),
     /** Old favourites: finished 3+ times, not played in 45+ days. */
     val rediscover: Set<String> = emptySet(),
+    /** Language → artist → 0..1, each language on its own scale. */
+    val artistByLanguage: Map<String, Map<String, Double>> = emptyMap(),
+    /** Languages at this time of day, 0..1 (empty until there's enough to say). */
+    val languageNow: Map<String, Double> = emptyMap(),
+    val links: ArtistLinks = ArtistLinks.NONE,
+    /** Eras (index into [EngineGenres.ERAS]) and genres you finish, 0..1. */
+    val eraPref: Map<Int, Double> = emptyMap(),
+    val genrePref: Map<String, Double> = emptyMap(),
+    /** Plays per main artist in the last 12 hours. */
+    val artistToday: Map<String, Int> = emptyMap(),
 ) {
     /** Artists you play a fair bit (a song by anyone else can be a surprise). */
     val usualArtists: Set<String> by lazy { artistWeight.filterValues { it >= 0.15 }.keys }
@@ -45,15 +59,43 @@ class TasteProfile(
     /** "For new users with no history, use globalScore only." */
     val isNew: Boolean get() = playCount < 3
 
+    /** Artists you don't play yourself but who are close to ones you do: up to [NEAR_MAX]. */
+    private val nearFavourites: Map<String, Double> by lazy {
+        val out = HashMap<String, Double>()
+        artistWeight.entries.sortedByDescending { it.value }.take(40).forEach { (fav, w) ->
+            links.around(fav).forEach { (k, close) -> out[k] = maxOf(out[k] ?: 0.0, NEAR_MAX * w * close) }
+        }
+        out
+    }
+
+    /** 0..1: how much you like artist [key], in [language] when it's known. */
+    private fun artistScore(key: String, language: String): Double {
+        val own = maxOf(artistWeight[key] ?: 0.0, IN_LANGUAGE * (artistByLanguage[language]?.get(key) ?: 0.0))
+        // Someone you keep skipping gets no lift from the company they keep.
+        return if ((skipRate[key] ?: 0.0) >= 0.4) own else maxOf(own, nearFavourites[key] ?: 0.0)
+    }
+
+    /** 0..1: how much you listen in [language], leaning on this time of day when that's known. */
+    fun languageScore(language: String): Double {
+        val l = LanguageGuess.canon(language)
+        val overall = this.language[l] ?: 0.0
+        return if (languageNow.isEmpty()) overall else 0.65 * overall + 0.35 * (languageNow[l] ?: 0.0)
+    }
+
     /**
      * 0..1: how well [c] (canonical id [id]) fits this listener. Mostly what you
      * actually finish (artists, feels, languages, time of day); a like is one signal
-     * among many, so likes alone can't decide what plays.
+     * among many, so likes alone can't decide what plays. [songLanguage], [era] and [genres]
+     * are what Aalap worked out about the song; whatever isn't known is left out of the score.
      */
-    fun taste(c: Candidate, id: String?, vibe: Vibe? = null): Double {
+    fun taste(
+        c: Candidate, id: String?, vibe: Vibe? = null,
+        songLanguage: String = c.language, era: Int? = null, genres: Set<String> = emptySet(),
+    ): Double {
         val keys = SongMatcher.artistKeys(c.artists)
         if (keys.isEmpty()) return 0.0
-        val artist = keys.mapIndexed { i, k -> (artistWeight[k] ?: 0.0) * (if (i == 0) 1.0 else 0.7) }.max()
+        val lang = LanguageGuess.canon(songLanguage)
+        val artist = keys.mapIndexed { i, k -> artistScore(k, lang) * (if (i == 0) 1.0 else 0.7) }.max()
         val parts = mutableListOf(
             0.32 to artist,
             0.06 to (if (id != null && id in liked) 1.0 else 0.0),
@@ -63,8 +105,9 @@ class TasteProfile(
         if (vibe != null && vibe.known && feelPref.isNotEmpty()) {
             parts += 0.16 to vibe.weights.entries.sumOf { (f, w) -> w * (feelPref[f] ?: 0.5) }
         }
-        val lang = c.language.lowercase()
-        if (language.isNotEmpty() && lang.isNotBlank()) parts += 0.14 to (language[lang] ?: 0.0)
+        if (language.isNotEmpty() && lang.isNotBlank()) parts += 0.14 to languageScore(lang)
+        if (era != null && eraPref.isNotEmpty()) parts += 0.06 to (eraPref[era] ?: 0.0)
+        if (genres.isNotEmpty() && genrePref.isNotEmpty()) parts += 0.08 to genres.maxOf { genrePref[it] ?: 0.0 }
         keys.mapNotNull { dayPart[it] }.maxOrNull()?.let { parts += 0.12 to it }
         val base = parts.sumOf { it.first * it.second } / parts.sumOf { it.first }
         val penalty = 1.0 - 0.6 * (skipRate[keys.first()] ?: 0.0)
@@ -72,6 +115,11 @@ class TasteProfile(
     }
 
     companion object {
+        /** A language's top artist counts nearly as much as your overall top artist. */
+        private const val IN_LANGUAGE = 0.85
+        /** An artist close to a favourite is worth a try, never as much as the favourite. */
+        private const val NEAR_MAX = 0.6
+
         val EMPTY = TasteProfile(emptyMap(), emptyMap(), emptyMap(), emptySet(), emptySet(), emptyMap(), emptyMap(), 0, emptySet(), emptySet())
 
         /** 0..1 from how often B followed A for this user; recent habits count fully. */

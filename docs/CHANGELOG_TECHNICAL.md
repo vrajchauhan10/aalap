@@ -4,6 +4,303 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+## 2026-12-23 — Motion and minimal fronts (9.11.0)
+- Player grows out of the mini player: the mini player stores its on-screen box in
+  `SheetCover.miniOnScreen` (on layout only); `SheetLayer(growFromMini = true)` for `Routes.Player` animates
+  one `graphicsLayer` (uniform scale, translation, rounded clip) from that box to full screen, 420 ms open /
+  360 ms close, cover-coloured fill first, player fading in from d 0.85. No box known → old slide.
+- `BackdropTint` (Glass.kt): an `Animatable<Color>` set by the mini player once per song (1.2 s tween),
+  read inside `aalapBackdrop`'s draw lambda, so the drift repaints only the backdrop.
+- Tabs: `tabEnter/tabExit` slide ±1/8 width by tab order, plus the old fades.
+- Home: `HomeSections.minimal` (prefs `home_sections/minimal`, default true), first 3 shown sections, then
+  a glass "More for you" button (`rememberSaveable`). Switch at the top of the Edit Home list.
+- Player: 64 px cover copy, `Modifier.blur(56.dp)` on API 31+, colour wash on top; SteerRow, quick actions
+  and the signature moved into a second LazyColumn item (below the first screen).
+- Profile/Settings: transparent Scaffold over `aalapBackdrop`.
+- vivo V2648: the player's dialog window ends at 2542 of 2750 px (Compose sizes it without the gesture bar);
+  the wash now ends in solid `ImmersiveBackground`, the colour MainActivity paints under an open sheet, so
+  there is no edge. Verified on the device.
+- iPhone: `CoverTint` (CIAreaAverage, once per song) feeds `Backdrop`; zoom transition from the mini player
+  (`matchedTransitionSource` / `.navigationTransition(.zoom)`, iOS 18+, one id per tab); `Settings.minimalHome`
+  + "More for you"; player wash and "More controls" for steer/action rows.
+- Performance: no new per-frame or background work; the tint animates once per song while the UI shows.
+- iPhone Aaj ka Aalap: `iosApp/core/AalapToday.kt` ports `HomeMixes.todayPlaylist` on the shared engine
+  (`QueueEngine.freshPicks/rerank`, `LanguageFilter/Feedback.keepBy`, `Diversifier.spreadArtists`,
+  `MixClean`), charts via `AalapCore.open` (cached per day), list kept per day in Kv `aalap_today`.
+  Swift `TodayView.swift`: `TodayStore`, `TodayCard` (Home, pinned, not counted in Minimal Home),
+  `TodayView`. Simulator: 30 songs built (8 trending, 6 top hit, 15 taste, 1 liked: one like on it).
+- Posters on iPhone: `tools/poster-export` (Compose for desktop, Skia, reads `PosterDesign*.kt` +
+  `CraftArt.kt` from `app/`) renders all 100 at 704×424 (352×212 pt @2x, JPEG 86, 3.6 MB) into
+  `Assets.xcassets/PosterNNN` + `Posters.dataset`; run `scripts/export-posters.sh` after a poster changes.
+  `PosterRotation` (Swift) = Android's: new design per open (≥5 min away), shuffle = next, no repeats per round.
+- iPhone: `CraftArt.swift` (port of CraftArt.kt; moods + Explore tiles), `EditHomeView` (Settings
+  `home.order`/`home.hidden`), `Signature` (fonts bundled via UIAppFonts), `LikeEffects.swift` (TimelineView
+  only while an effect plays), player as `fullScreenCover`.
+- iPhone playback: `Player.skip(by:)` + `SeekRipple` (thirds, as Android's `SEEK_STEP_MS`); `OutputLabel`
+  (route name from `currentRoute`, refreshed on `routeChangeNotification`, invisible `AVRoutePickerView`
+  over it); `oldDeviceUnavailable` → `pause()`; `mediaServicesWereReset` → session set up again; now-playing
+  adds media type, default rate, queue index/count; next song's `AVURLAsset` opened ahead (one, dropped
+  when used) for a near-gapless switch (not with Sound settings on, whose tap builds its own item).
+  Search's pinned header uses `PinnedBackdrop` (the page glow lined up by global offset) instead of a
+  second `Backdrop` that drew its own gradient as a band.
+- iPhone launch: `UILaunchScreen` (LaunchBackground #120C22 + LaunchLogo, the mark keyed out of Logo.png
+  so no square shows), generation off; `LaunchHandoff` overlay fades the same picture out after 0.45 s.
+  iOS caches launch screens: a changed one may need the app reopened twice or the phone restarted.
+- Player double tap moved from the cover image to the whole cover area (it was missing whenever a
+  Canvas video replaced the cover); ripple clipped to the cover. Checked with an XCUITest on the
+  simulator: 0:00 → 0:10 → 0:30 (taps add up) → 0:20, middle likes.
+- `PlayerQueue.start` (shared, Android too): `startAt` is found again by id after `distinctBy`, so a list
+  with a repeat above the tapped song no longer starts its neighbour (test `tappedSongPlaysEvenWhenTheListHasRepeats`).
+- iPhone "nothing plays, wrong song": the phone had the old Offline-mode switch on, so every
+  non-downloaded song was skipped (`link=none` → next) until five failures. Measured on the iPhone with
+  the silent check (`devicectl … launch --console … -- -checkPlayback`, player muted, `.ambient` +
+  mixWithOthers): JioSaavn found 0.4–1.7 s, ready ~1 s, sound ~1–2.5 s; YouTube ready 3–5 s. Offline is
+  now `Connectivity` (NWPathMonitor, event-driven); the switch and its saved value are removed.
+- iPhone player watches each item: `.failed` or no sound after 15 s → `streamAvoiding(track, source)`
+  (new in `AalapCore`) once, then skip with a toast. `trace()` lines in Console (subsystem com.music.aalap.ios).
+- iPhone song-change lag: `CoverCache` (NSCache, 150 items / 48 MB, sizes bucketed 64…1400 px, one
+  download per address, decoded with `byPreparingThumbnail`) behind `Artwork`/`CoverImage` (keeps the old
+  picture until the new is ready); the player backdrop is a pre-blurred 64 px copy (was a live
+  `.blur(60)` over the full cover); `CoverTint` and the lock-screen art reuse the cache; `prefetchNext`
+  warms the next song's covers. `AalapCore.streamAvoiding` and `smartNextEach` run on
+  `Dispatchers.Default.limitedParallelism(1)` (everything in ios-core ran on the main thread). Measured on
+  the iPhone 11 with the check's frame-gap probe: change 2–3 ms; worst frame gap 42–93 ms before moving
+  the lookup off the main thread.
+- iPhone mini player: horizontal `DragGesture` (72 pt; left = `next()`, right = new `previousSong()`
+  without Back's restart; up = open), slide-out/slide-in as Android's `MiniPlayer`. Checked muted
+  (`-muted` launch argument) on the simulator with XCUITest.
+- Android frosted glass: `dev.chrisbanes.haze:haze:0.7.3` (the Compose 1.6 line; ~small APK cost). App wraps
+  MyNavHost in `Modifier.haze(Frost state)`; tab bar and mini player use `Modifier.frosted(shape)` =
+  `hazeChild` + glass fill at strength 0.55 on SDK ≥ 31, else the old ~90% solid glass. Cards inside pages
+  can't be Haze children (they're inside the source), so they stay plain see-through fills. Under-bar fade
+  lowered to 55% on 31+ so it doesn't paint over the blur.
+- Tab bar vs. player: recorded on the vivo, the tab bar stayed over the growing player for the whole
+  420 ms, then the page cover hid it in one jump (and it popped back at once on close). `SheetCover.rising`
+  (each sheet's 1 − down, written by a snapshotFlow only while it moves) → the bar is placed lower by
+  (height + nav inset + 24 dp) × rise with alpha 1 − 0.7·rise: a placement change, no recomposition, and
+  Haze follows it since it tracks the global position.
+  The strip under the sinking bar is filled by MainActivity's top layer (ImmersiveBackground, alpha
+  2.2·rise): the player's dialog window can't reach it (it's kept off the gesture strip). The tab pill
+  now keeps the tab you came from lit (player/queue/over-player routes are skipped), and pages under
+  the player pad with `statusBarsSteady()` (statusBarsIgnoringVisibility): the player hides the clock
+  bar, and every page shifted up by its height and dropped back in view on close.
+- Story share poster: `ShareCards.songCard(…, PosterStyle)` / iPhone `PhotoCard(style:)`: 820 px card centred
+  (cover 820², 300 px panel in the cover colour ×0.62, icon 80 px), background COVER (cover colour
+  gradient, lifted to ≥ 0.32 brightness) / BLUR (cover shrunk to 12×21 and stretched on Android; SwiftUI
+  blur 70 drawn at 1500×2400 so the soft edge falls outside) / NIGHT; `splash_signature` / `SplashSignature`
+  560 px wide at the foot (240 px on the video overlay). Android sheet fix: the player and its pages are
+  navigation dialog windows (`SheetLayer`), and a sheet from the root window opened under them; now
+  `StoryShareHost(layer = true)` in every `SheetLayer`, and only the top host (a snapshot list) shows it.
+  Snap Kit (both) stays off for release until Snap approves (see below).
+- Story share (both): song Share opens a sheet (Android `StoryShareHost` at the app root, opened by
+  `StoryShare.open`, which `shareSongCard` now calls; iPhone `StoryShareSheet` from `TrackMenu` and the
+  player menu). Picture = the existing 1080×1920 song card; video = Spotify Canvas only (YouTube music
+  videos are long and label-owned), downloaded on demand to `cache/share`, filled to 720×1280 with a
+  see-through overlay (cover, title, artist, Aalap) and repeated to ≥ 9 s (≤ 4 rounds), no audio. No text
+  or link is attached. Android: Media3 Transformer + effect 1.5.1 (`Presentation` crop + static
+  `BitmapOverlay`, H.264, GPU), ACTION_SEND with `setPackage` for Instagram / Snapchat / WhatsApp
+  (`<queries>` added), MediaStore save on Android 10+. iPhone: AVMutableComposition +
+  `AVVideoCompositionCoreAnimationTool`, export HighestQuality .mp4; `UIActivityViewController`;
+  Photos add-only (`NSPhotoLibraryAddUsageDescription`). Snapchat: Creative Kit Lite "share to preview"
+  with no Snap library (Snap's sample): Android ACTION_SEND to `com.snapchat.android`, data
+  `snapchat://creativekit/preview`, extras CLIENT_ID / CLIENT_APP_NAME / EXTRA_STREAM / RESULT_INTENT,
+  `grantUriPermission`; iPhone pasteboard item (clientID + backgroundImage/backgroundVideo, 5 min expiry)
+  then `snapchat://creativekit/preview/1?checkcount&clientId&appDisplayName`, `LSApplicationQueriesSchemes`
+  snapchat. Snap Kit app "Aalap" (created 30 Dec 2026): Staging client id in both apps, ids
+  com.music.aalap / com.music.aalap.ios on Staging, tester = the owner's account; Production id waits
+  for Snap's review (needs app info, privacy policy URL, demo video). Creative Kit is switched off in both
+  apps (`SNAP_KIT_LIVE` / `snapKitLive` = false) until approval: Staging failed with Snapchat's
+  "Something went wrong" for a non-tester account, so the Snapchat button uses the ordinary share. Both were
+  on for the owner's tester test on 30 Dec (worked as a snap on the vivo) and are off again for 9.12.0. Checked: the iPhone export run on the Mac with a
+  4 s test clip gave 12 s 720×1280 with the overlay upright; the simulator hangs in this export (known
+  CoreAnimation-tool limitation), so it's checked on the device. No Android device was connected.
+- iPhone launch: `LaunchHandoff` draws `splash_animated.xml` (arc trimPathStart 1→0 at 120–680 ms
+  decelerate-cubic, arrow alpha 560–760 ms, play alpha 0–360 ms + scale 0.82→1 over 520 ms) at 240 pt with
+  `SplashSignature` (Android's branding PNG); exit after 900 ms: mark → 0.92 + fade, screen fades 300 ms.
+  `UILaunchScreen` is colour-only so the animation starts from the same empty screen.
+- iPhone widget: app and widget had no App Group entitlement, so `SharedNowPlaying` (UserDefaults suite)
+  was never shared and the widget only showed its empty state. Added `Aalap.entitlements` /
+  `AalapWidget.entitlements` (group.com.music.aalap.ios; free signing accepts it). Covers are thumbnailed
+  (360 / 120 px) under WidgetKit's image limit. `WidgetIntents.swift` (both targets): `AudioPlaybackIntent`s
+  run in the app via `WidgetActions.handler` on `Player.shared` (the player is now a singleton so a
+  background launch for a button has one).
+
+## 2026-12-23 — Android: glass look (9.10.0)
+- `ui/theme/Glass.kt`: `Modifier.glass(shape, tint, tintAmount, strength)` = see-through card fill (dark 62%,
+  cream 65%) + top sheen + top-bright rim; `Modifier.aalapBackdrop()` = page colour + two still radial glows.
+  No live blur: blurring the page under the bars redraws it per scrolled frame.
+- Applied to the tab bar (strength 1.45 ≈ 90%), mini player (1.5 ≈ 93%, keeps the cover tint), and 77
+  `.clip(shape).background(Surface/SurfaceHigh)[.border(Hairline)]` chains across `ui/` (scripted; GlideImage
+  placeholders, sheets and the player skipped; selected chips keep solid saffron). Backdrop on Home, Search,
+  Library, Connect your music. Search's pinned bar is clear at the top and frosted (94%) once scrolled.
+- Checked on the vivo V2648 (release 9.10.0): first pass at 62–77% let song titles show through the floating
+  bars, hence the higher strength. `:app:compileReleaseKotlin` ok; release script tests passed.
+
+## 2026-12-23 — 9.10.0: YouTube audio via VISIONOS (both), iPhone first-run pages, glass look, Android-like queue rules on iPhone
+- **YouTube audio:** `iosApp/core/.../YouTubeStream.kt` now asks the VISIONOS player (see `docs/IOS_PORT.md`);
+  `enabled = true`. Exact video ids from engine picks via `SongBridge.onVideoId` → `YouTubeStream.rememberVideo`
+  (bounded 500). `AalapCore.stream` order = Android's: JioSaavn exact → YouTube → Gaana → JioSaavn relaxed, with
+  `saavnOn` / `gaanaOn` switches. `AalapStream.source` feeds the player's "JioSaavn · 320 kbps" line.
+  Android: `YouTubeClient.VISIONOS` replaced the stale 0.1 entry, `Context.Client.userAgent` (sent only when
+  `userAgentInContext`), first in `YTPlayerUtils.STREAM_FALLBACK_CLIENTS`, mapped in `forStreamUrl`.
+- **YouTube Music sign-in (iPhone):** `YouTubeLoginSheet` (WKWebView, Safari UA, SAPISID check like Android),
+  cookie in the Keychain. `YouTubeStream.upNext` sends it signed (`SAPISIDHASH`, CommonCrypto SHA-1) and falls
+  back to the anonymous radio on any failure. Not tested with a real account.
+- **First-run pages (iPhone):** `WelcomeView.swift`: Welcome (name/email in UserDefaults, `Session.setAccount`) →
+  `ConnectServicesView` (also from Settings). Spotify logging out no longer sends you back to Welcome (as Android).
+  Brand logos converted from Android's vector drawables into SVG assets (`Brand*.imageset`).
+  The two pages are a plain state switch, not a `NavigationStack` push: on the iPhone 11 (iOS 26.2) the
+  `navigationDestination(isPresented:)` push after Continue never happened (details were saved; simulator on
+  a newer iOS pushed fine). Reopening with a saved name starts at Connect, which has a Back button.
+- **Glass look (iPhone):** `View.glass(_:interactive:)` = `.glassEffect` on iOS 26, `.ultraThinMaterial` + hairline
+  before; `Backdrop` (static saffron/gold radial glow) behind screens; `GlassRow` for list rows.
+- **Queue rules (iPhone, same as `SmartPlay`):** `Player.playFromList` (`PlayContext.choseFromList`) for Liked,
+  Downloads/Recently played and artist Popular; `Player.feedback` removes and re-picks; skip steering through
+  `QueueEngine.onPlay(upcoming, onSkippedAuto)` → `Player.dropSimilar` (ignored within 5 s of Back); top-up at
+  ≤3 left with 45 s grace.
+- Tests: shared jvm 89/0, shared apple 88/0, ios-core 51/0 (new `signInProofMatchesGooglesFormula`), innertube 7/0
+  (new `visionProSendsItsUserAgentInTheRequestOthersDoNot`), app 223/0, spotify 4/0; `:app:compileReleaseKotlin` ok.
+  Live check (temporary test, removed): two of three YouTube songs resolved, all ranges 206. Simulator: Welcome →
+  Connect → Home; artist tap → its own radio.
+- Performance: no new background work; one extra stream request only when JioSaavn lacks a song; the backdrop is
+  drawn once (no animation).
+
+## 2026-12-23 — iPhone: buttons and text fit, last rows reachable (unreleased)
+- Checked every main screen in the simulator at normal and extra-extra-large text size.
+- Player: the steer buttons fit across the screen at their own widths (Android's 12 pt; "Something new" was cut
+  off at the edge, then shown as "Something n…" with equal widths); they scroll only if they can't fit. The cover
+  now takes the room left by the controls (`GeometryReader`), so large text no longer pushes it into the top
+  buttons and the lyrics/queue buttons off the bottom. Steer row capped at `.large`, action pills at `.xLarge`.
+  Action pills shrink their words a little instead of "…".
+- Home: Liked / Downloads / History / Wrapped are four equal tiles (icon over word); "Wrapped" was off-screen.
+- One `AalapButtonStyle` replaces the stock `.borderedProminent/.bordered` buttons (artist, playlist, album, mix,
+  song list pages): stock Play showed no icon and a thinner font than Shuffle. Play/Shuffle checked to act
+  separately inside list rows.
+- Log in: a saffron pill with bold text; in Settings it no longer draws a box inside the row's box.
+- Every scrolling screen leaves room for the mini player (`contentMargins(.bottom)`, iOS 17+): the mood tiles
+  on Search and Home's last shelf were stuck behind it and couldn't be scrolled into view.
+- Go to artist / Artist button work for songs with no artist id (looked up by name, `AalapCore.artistIdByName`);
+  they did nothing before. Share sends "title – artist" for songs with no Spotify copy (the link was broken);
+  Spotify playlists aren't offered for them.
+- Wrapped: cards in Aalap's purple (were iOS grey), "1 day" / "1 play" (was "1 days"). Queue rows hide "0:00".
+  Stray separators around list headers removed.
+- Tests: ios-core macosArm64 pass. Installed on the iPhone 11 (Release); it runs.
+
+## 2026-12-23 — iPhone: same next-song engine inputs as Android, HD cover, song videos off (unreleased)
+- iPhone next songs differed from Android's: the iPhone asked 2 of Android's sources (Spotify, JioSaavn) and
+  dropped every pick with no Spotify id. Added YouTube Music's "Up next" (`YouTubeMusicNextSource`,
+  `YouTubeStream.upNext/videoIdFor`, read like Android's `YouTube.upNext`, official recordings only) as the
+  first source, as on Android. Last.fm stays off on both (no key).
+- Picks with no Spotify copy now get the id `aalap:<app id>` (`AalapCore.isSpotifyId/appIdOf/trackIdOf`); they play
+  by title and artist; Spotify-only calls (likes, playlists, lyrics, Canvas, radio) skip them. Likes store them with
+  an empty `sid`, as Android does. Download file names swap the colon.
+- `AalapEngineHost` now answers `isLiked` (cached liked ids, cleared on change), `contextTokens` (shared
+  `ContextNow`) and `audioOutput` (set from Swift on `AVAudioSession.routeChangeNotification`; no polling).
+- "Up next" was empty for ~40 s after starting a song: the iPhone waited for all 20 picks (each up to the
+  engine's 4 s source timeout). `smartNextEach` hands each pick to the queue as it comes, as Android's flow does:
+  ~2 s in the simulator.
+- Song videos (Canvas) now start off on the iPhone, as on Android (one-time switch for existing installs,
+  `songVideosDefaultOff`).
+- Player cover: shared `Covers.full` (Spotify `…82c1`, 1500 px, ~430 KB) on both players, with the 640 px copy
+  shown first and kept if the big one is missing (Android: Glide `thumbnail` + `error`; iOS: `FullArtwork`).
+  The iPhone's lists stay at 300 px; its lock screen uses 640 px (was 300).
+- Tests: shared 88 (macosArm64) + 89 (jvm), ios-core 50 (macosArm64), all pass (new: `CoversTest.fullSize`,
+  `YouTubeUpNextTest`, `AalapLibraryTest.songWithoutSpotifyCopyKeepsItsId/ids`). Android `compileReleaseKotlin`
+  passes. Simulator: Kesariya → Sirf Tum, Sajni, Tumhare Hi Rahenge Hum, Akhiyaan Gulaab; Jo Tum Mere Ho → Khat,
+  Sahiba, Arz Kiya Hai, Udi Udi; skipped through 4, each played. Installed on the iPhone 11 (Release), runs.
+- Performance: the full cover is downloaded only for the song on the open player; YouTube adds 2 requests per
+  radio fetch, inside the engine's existing timeouts.
+- Not done: `pickResult` (pick score), Android's 1500 px cover not yet checked on the vivo phone (not connected).
+
+## 2026-12-23 — iPhone: player fixed, likes and Aalap playlists without an account (unreleased)
+- Checked every main screen in the iPhone simulator with a scripted UI driver (XCUITest reading commands from a file).
+- Fixed: the full player was wider than the screen (the blurred cover was stretched to fill and pushed the title,
+  shuffle, repeat, lyrics and queue off the edges); it's now in a clipped overlay.
+- Fixed: Search's Artists/Albums filters showed old song rows (rows were identified by position); rows now use ids.
+- Fixed: tapping a search result played the rest of the results in order (Kesariya → its Kannada version); it now
+  starts that song's radio, as on Android. The keyboard closes when you play something.
+- Added: Android's player rows: steer buttons (shared `PlayContext.steer`) and Playlist / Artist / Download.
+- Added: likes and Aalap playlists on the phone with no account (`iosApp/core` `AalapLibrary`, Android's JSON
+  format), `LibraryStore`, Liked and playlist pages, Library rows, Home's Liked button; likes feed the taste engine.
+- Settings, Recommendations and Sound use Aalap's card colour.
+- Tests: `AalapLibraryTest` (3). ios-core apple 46, shared apple 87: 0 failed.
+- Found: the iPhone app stopped opening because builds signed with a free Apple ID expire after 7 days; Xcode
+  was also signed out, so a new signed build needs the Apple ID added back in Xcode → Settings → Accounts.
+
+## 2026-12-15 — iPhone screens look like Android's (unreleased)
+- `Theme` uses Android's colours (surface, muted text, hairline). Mini player: dark card, round saffron play button.
+- Search: own header and rounded box instead of the system search bar; Recently played (4, See all in place),
+  Quick searches chips, mood tiles; results with a top result card, Song rows and All/Songs/Artists/Albums/Playlists chips.
+- Home: greeting with your name and version, profile button (Settings), Liked/Downloads/History/Wrapped buttons,
+  Continue listening card. Built and installed on an iPhone 11; screens not yet looked at (Xcode can't run UI tests until
+  `xcodebuild -runFirstLaunch` updates the device support).
+
+## 2026-12-15 — Search shows Recently played (Android + iPhone, unreleased)
+- Empty Search shows your last 6 songs (`HomeMixes.recentlyPlayed`, read once per visit; iPhone `History.shared`)
+  above Trending; tap plays with a radio; See all shows up to 30 in place (Show less folds it). iPhone: See all opens a list of its history.
+- Checked on the phone (release build): list shown, a tap replays the song, kept after a restart. iPhone builds,
+  not tried on a device.
+
+## 2026-12-15 — larger training, playlist votes, sound over labels (shared: Android + iPhone, unreleased)
+- `TrainerRules`: each feed searched 3 ways (`wordings`), 12 playlists per feed on Wi-Fi (was 6), 100 songs
+  each (was 80, still one page), a rotating `window` per round so each round reads new playlists. Rounds are
+  counted on both platforms (`reco_trainer.round`). Growth rounds (`growing`): every 6 h on Wi-Fi, your
+  languages only, until 60,000 songs are known (11,700 on the test phone).
+- `RecoDb.voteTags`: each playlist with a label adds 0.15 (first 0.7, cap 1.3) instead of keeping the highest.
+- `VibeStore`: neighbours count up to 1.2 (was 0.7); `Vibe.agreeWithSound` turns down energetic/party for a
+  measured calm song and sad/chill/focus for a loud one ("Nazar Na Lag Jaaye" read as energetic).
+- `QueuePicker` language mix pulls harder (simulation 60/40 → 44/46 before, 45/48 after; the switched-off
+  language 10% → 7%, and the app's hard filter removes the rest). Needs candidates of the missing language.
+- Debug `/knowledge`: songs known, labelled shares, and a blind mood test (labels hidden, guessed again).
+  Leak: an artist's usual feel still includes the tested song.
+- Tests: `TrainingScaleTest` (5). app 223, shared jvm 88, shared apple 87, ios-core apple 43: 0 failed.
+- Cost: a growth round reads up to 24 feeds × 12 playlists per language (~45 min on Wi-Fi per language,
+  ~70 MB). The database grows to roughly 50 MB at the target. Not yet run on a phone.
+
+## 2026-12-13 — likes and playlists saved to a Google sign-in (Android, unreleased, hidden until set up)
+- New `data/cloud/` (`GoogleSignIn`, `CloudLibrary`, `LibraryMerge`), `GoogleButton`, Settings → Backup row.
+  `FirestoreRest` takes an auth file and can be non-anonymous, so Blend's id stays as it was.
+- Only song details are stored (title, artists, album, cover link, ids), never audio. Likes brought back
+  by a sign-in start `AutoDownloader` at once (`applyCloudLikes`), when that setting is on and on Wi-Fi.
+- Changes are noted in `addLikedSongId`/`removeLikedSongId` and `AalapPlaylists.save`; `LibraryMerge`
+  never reads "missing" as "removed". Log-out signs out of it before the phone is cleared.
+- New libraries: `androidx.credentials` 1.3.0 (+ play-services-auth) and `googleid` 1.1.1, because Google
+  blocks sign-in inside web views. Release APK 14.5 → 15.3 MB.
+- Tests: 6 in `LibraryMergeTest`; app suite 223, 0 failed. Firebase set up 2026-12-15; on the vivo phone
+  sign-in and the first save worked. Not yet tried: a second phone or a reinstall getting the library back. iPhone: not built, it has no own likes/playlists.
+
+## 2026-12-13 — battery and radio (unreleased)
+- Battery (Android): `WatchPace`, widget `tick()`, `screenOn()`, 3-hourly `LibrarySyncWorker`,
+  background loops gated. Details and numbers in `docs/PERFORMANCE_BASELINE.md`.
+- Radio (shared): `Feedback.keep/keepBy`; `QueueEngine.rerank` and `freshPicks` leave out blocked songs
+  and artists (only the endless queue did), saved mixes are filtered when opened, and more/less
+  like this moves songs within a station.
+- Radio (Android): one queue builder (`SmartPlay.extend`); `PlayerViewModel` had a second one that could
+  run alongside and kept adding to a queue you'd replaced. Stations start through `SmartPlay.playAll`,
+  so one whose first song was already loaded and paused now plays.
+- Radio (iPhone, `iosApp/` only): `Player.extendWithRadio` runs once per queue end ("Start radio" searched
+  twice), drops results for a replaced queue, and carries on if the song ends while it's searching
+  (it went silent). `AalapQueue.start` sets `PlayContext`, so radio keeps the chosen song's feel.
+- Tests: app 217, innertube 6, spotify 4 + 4, shared 83 (JVM) / 82 (macOS native), ios-core 43: 0 failures.
+  Android debug and iPhone Debug builds succeed. Not run on a phone or simulator; battery not measured.
+
+## 2026-12-13 — iPhone code separated; language and artist taste (unreleased)
+- New module `:ios-core` in `iosApp/core` (Apple targets only). Moved there from `shared`: `core/*`
+  (AalapCore, SaavnResolver, GaanaSource, YouTubeStream, PoToken, AalapMixes…), `AalapEq`, `SelfCheck`,
+  `AppleSqlDb`, `AppleKv`, `AppleSetup`, DES/AES helpers, the sqlite3 cinterop, and their tests.
+  `shared` lost its Ktor and `:spotify` dependencies. The framework is still `AalapShared`
+  (exports `:shared`), so no Swift changed; Xcode's build phase and search path point at `:ios-core`.
+- Those moved tests now run on Apple runtimes only (they tested code Android never ran).
+- Engine: new `Affinity.kt` (`ArtistLinks`, `Affinity`), `TasteProfile` (favourites per language,
+  language by time of day, near artists, era/genre), `QueuePicker` (`artistClose`, `artistToday`),
+  `LanguageGuess.resolve/canon`. Details in `docs/recommendation/README.md`.
+- Fixed: `VibeStore.vibes()` cached a rough language before `language()` could work it out, so a
+  "(Telugu)" title became its singer's usual Hindi; Urdu-labelled songs counted as a foreign
+  language in a Hindi session; songs without a service label taught the profile no language.
+- Tests: app 213, innertube 6, spotify 4 + 4, shared 83 (JVM) / 82 (macOS native), ios-core 40: 0 failures. `:app:assembleDebug` and
+  the iPhone Debug build succeed. Simulator and on-phone runs not done. Performance: no new queries per song except one tag lookup every
+  6 h; not measured on a phone yet.
+
 ## iOS port, phase 3a — shared storage and recommendation core
 - `shared`: `SqlDb` (exec/query/transaction, one lock) with `AppleSqlDb` (system sqlite3 via cinterop, `-lsqlite3` added to the Xcode target) and, in `app`, `AndroidSqlDb` over the same `aalap_reco.db` file/schema (no data migration).
 - `RecoDb` moved to `shared`; `RecoDb.install(open, user)` is called from `MyApplication.onCreate`, so existing `RecoDb.get(context)` callers are unchanged. Backup uses `exportJson()/importJson()`.

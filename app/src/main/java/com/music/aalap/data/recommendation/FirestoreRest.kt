@@ -14,13 +14,19 @@ import java.util.concurrent.TimeUnit
  * Firebase over its web API (no Firebase SDK, which clashes with the YouTube module's
  * protobuf): an anonymous sign-in (nothing to type, no account) and Firestore documents.
  * The project comes from app/google-services.json at build time.
+ *
+ * [authFile] keeps the sign-in. Blend's is [anonymous]; the saved library (CloudLibrary) uses a
+ * Google sign-in kept in its own file, and must never fall back to an anonymous one.
  */
-class FirestoreRest(private val context: Context) {
+class FirestoreRest(private val context: Context, authFile: String = "blend_auth", private val anonymous: Boolean = true) {
     private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     private val json = "application/json; charset=utf-8".toMediaType()
-    private val prefs = context.getSharedPreferences("blend_auth", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(authFile, Context.MODE_PRIVATE)
     private val key = BuildConfig.FIREBASE_API_KEY
     private val base = "https://firestore.googleapis.com/v1/projects/${BuildConfig.FIREBASE_PROJECT}/databases/(default)/documents"
+
+    /** No Google sign-in on this phone (any more). */
+    class SignedOut : Exception("not signed in")
 
     class HttpError(val code: Int, body: String) : Exception("HTTP $code: ${body.take(300)}")
 
@@ -31,11 +37,24 @@ class FirestoreRest(private val context: Context) {
 
     val uid: String? get() = prefs.getString("uid", null)
 
+    /** Signs in to Firebase with the token Google's account sheet gave; returns the uid. */
+    @Synchronized
+    fun signInWithGoogle(googleToken: String): String {
+        val body = "id_token=${java.net.URLEncoder.encode(googleToken, "UTF-8")}&providerId=google.com"
+        val out = post("https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$key",
+            JSONObject().put("postBody", body).put("requestUri", "http://localhost").put("returnSecureToken", true), auth = false)
+        prefs.edit().putString("uid", out.getString("localId")).putString("refresh", out.getString("refreshToken")).commit()
+        idToken = out.getString("idToken")
+        tokenUntil = System.currentTimeMillis() + (out.optString("expiresIn").toLongOrNull() ?: 3600) * 1000 - 120_000
+        return uid!!
+    }
+
     /** Signs in once (anonymous) and keeps a fresh token; returns the uid. */
     @Synchronized
     fun signIn(): String {
         if (idToken != null && System.currentTimeMillis() < tokenUntil) return uid!!
         val refresh = prefs.getString("refresh", null)
+        if (refresh == null && !anonymous) throw SignedOut()
         val out = if (refresh == null) {
             post("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$key", JSONObject().put("returnSecureToken", true), auth = false).also {
                 prefs.edit().putString("uid", it.getString("localId")).putString("refresh", it.getString("refreshToken")).apply()

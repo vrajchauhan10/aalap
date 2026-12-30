@@ -1,11 +1,17 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
+import com.music.aalap.ui.theme.aalapBackdrop
 import com.music.aalap.ui.components.pressSquish
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.MoreVert
@@ -93,9 +100,10 @@ fun SearchScreen(navController: NavController) {
     val searchResults = (results as? Response.Success)?.data ?: SearchResults()
 
     Surface(
+        color = Color.Transparent,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(AppBackground.toArgb()))
+            .aalapBackdrop()
     ) {
         SumUpSearchScreen(navController = navController, searchResults, searchViewModel)
     }
@@ -116,12 +124,6 @@ fun SumUpSearchScreen(
     var text by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf("")
     }
-    // Recents are the *items opened from results* (songs/artists/albums), not the
-    // typed queries, and only appear once the user taps into the search bar.
-    var searchFocused by remember { mutableStateOf(false) }
-    var recents by remember {
-        mutableStateOf(com.music.aalap.data.preferences.getRecentItems(context))
-    }
     val artistTop by searchViewModel.artistTop.collectAsState()
     var menuSong by remember { mutableStateOf<SongsModel?>(null) }
     menuSong?.let { sel ->
@@ -133,9 +135,15 @@ fun SumUpSearchScreen(
         )
     }
 
+    // The songs you listened to last, every time Search opens: one tap plays a song again instead of
+    // typing its name out. Read once per visit from the play history already kept on the phone.
+    // The last 4 first; See all opens the rest (up to 30) right here, Show less folds it again.
+    val playedAll = remember { com.music.aalap.data.recommendation.HomeMixes.recentlyPlayed(context, 30) }
+    var showAllPlayed by remember { mutableStateOf(false) }
+    val played = if (showAllPlayed) playedAll else playedAll.take(4)
+    // What you open from results is still noted: Home's "Jump back in" shows those artists and albums.
     val recordRecent: (com.music.aalap.data.preferences.RecentItem) -> Unit = { item ->
         com.music.aalap.data.preferences.addRecentItem(context, item)
-        recents = com.music.aalap.data.preferences.getRecentItems(context)
     }
     // Live Spotify search results for the current query.
     val searchedList = results.songs
@@ -166,21 +174,27 @@ fun SumUpSearchScreen(
 
     var refreshKey by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Pulling down only stretches and springs back: this page never refreshes on a pull.
+    // The pinned search bar is clear while the page is at the top (the glow shows through) and
+    // frosted once songs scroll under it, so they don't show through the text.
+    val searchList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val pinned by remember { androidx.compose.runtime.derivedStateOf { searchList.firstVisibleItemIndex > 0 } }
+    val headerFill by androidx.compose.animation.animateColorAsState(
+        if (pinned) com.music.aalap.ui.theme.Glass.fill.copy(alpha = 0.94f) else Color.Transparent, label = "searchHeader")
     com.music.aalap.ui.components.AalapBounce(Modifier.fillMaxSize()) {
         LazyColumn(
+            state = searchList,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = com.music.aalap.ui.components.BottomClearance),
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(AppBackground.toArgb()))
-                .statusBarsPadding()
+                .statusBarsSteady()
 
         ){
             item {
                 AalapSearchHeader()
             }
             stickyHeader {
-                Column {
-                    AalapSearchBar(text, onFocusChange = { searchFocused = it }, focusRequest = com.music.aalap.ui.navigation.SearchTabEvents.focus) {
+                Column(Modifier.background(headerFill)) {
+                    AalapSearchBar(text, onFocusChange = {}, focusRequest = com.music.aalap.ui.navigation.SearchTabEvents.focus) {
                         text = it
                         searchViewModel.search(it)
                     }
@@ -189,86 +203,27 @@ fun SumUpSearchScreen(
             }
 
             if (text.isBlank()) {
-                if (searchFocused && recents.isNotEmpty()) {
-                    // ── Recent searches: the items the user opened (Spotify-style),
-                    // shown only once the search bar is focused ──
-                    item {
+                if (played.isNotEmpty()) {
+                    item(key = "played-head") {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp, 16.dp, 16.dp, 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(16.dp, 16.dp, 16.dp, 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(
-                                "Recent searches",
-                                color = com.music.aalap.ui.theme.TextPrimary,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                "Clear",
-                                color = com.music.aalap.ui.theme.TextMuted,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    com.music.aalap.data.preferences.clearRecentItems(context)
-                                    recents = emptyList()
-                                },
-                            )
+                            Text("Recently played", color = com.music.aalap.ui.theme.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            if (playedAll.size > 4) Text(if (showAllPlayed) "Show less" else "See all", color = com.music.aalap.ui.theme.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable { showAllPlayed = !showAllPlayed })
                         }
                     }
-                    items(recents.size) { i ->
-                        val item = recents[i]
-                        RecentItemRow(
-                            item = item,
-                            onClick = {
-                                when (item.type) {
-                                    "song" -> {
-                                        val songUrl = item.songUrl.ifBlank {
-                                            SongPlayer.buildSpotifyPlayQuery(item.spotifyTrackId, item.name, item.singer)
-                                        }.let { savedUrl ->
-                                            if (
-                                                item.spotifyTrackId.isNotBlank() &&
-                                                !savedUrl.startsWith("spotify:track:")
-                                            ) {
-                                                SongPlayer.buildSpotifyPlayQuery(item.spotifyTrackId, item.name, item.singer)
-                                            } else {
-                                                savedUrl
-                                            }
-                                        }
-                                        val song = SongsModel(
-                                            item.songId, item.name, item.songAlbum, item.singer,
-                                            item.image, songUrl, item.spotifyTrackId,
-                                            explicit = item.explicit,
-                                            durationMs = item.durationMs,
-                                        )
-                                        searchViewModel.startRadioFromSong(song)
-                                        SongPlayer.playSong(song.url, context)
-                                        searchViewModel.updateSongState(
-                                            song.coverUri, song.title, song.singer, true, song.id, 0, song.album)
-                                    }
-                                    "artist" -> navController.navigate(artistRoute(item.name, item.key.takeIf { it != item.name }.orEmpty()))
-                                    "album" -> navController.navigate(albumRoute(item.name, item.singer))
-                                    "show" -> navController.navigate(showRoute(item.key, item.name))
-                                }
-                            },
-                            onRemove = {
-                                com.music.aalap.data.preferences.removeRecentItem(context, item)
-                                recents = com.music.aalap.data.preferences.getRecentItems(context)
-                            },
-                        )
+                    items(played.size, key = { i -> "played-" + played[i].id + played[i].title }) { i ->
+                        SearchSongRow(played[i], playedAll, searchViewModel, onLongClick = { menuSong = played[i] })
                     }
-                } else {
-                    // ── Quick searches, moods and the Explore grid ──
-                    item {
-                        SearchExplore(navController, refreshKey) { q ->
-                            text = q
-                            searchViewModel.search(q)
-                        }
+                }
+                // ── Quick searches, moods and the Explore grid, below Recently played ──
+                item {
+                    SearchExplore(navController, refreshKey) { q ->
+                        text = q
+                        searchViewModel.search(q)
                     }
                 }
             } else {
@@ -367,7 +322,7 @@ fun SumUpSearchScreen(
                         Text(
                             "View more (${allRows.size - rows.size})",
                             color = com.music.aalap.ui.theme.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(com.music.aalap.ui.theme.Surface)
+                            modifier = Modifier.glass(RoundedCornerShape(50))
                                 .clickable { showAll = true }.padding(horizontal = 22.dp, vertical = 10.dp),
                         )
                     }
@@ -437,63 +392,6 @@ private fun SongsModel.toRecentItem() = com.music.aalap.data.preferences.RecentI
     explicit = explicit,
     durationMs = durationMs,
 )
-
-/** A recent item row (song/artist/album/show the user opened), with remove (x). */
-@OptIn(ExperimentalGlideComposeApi::class)
-@Composable
-fun RecentItemRow(
-    item: com.music.aalap.data.preferences.RecentItem,
-    onClick: () -> Unit,
-    onRemove: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { onClick() }
-            .padding(16.dp, 8.dp),
-    ) {
-        GlideImage(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(if (item.type == "artist") 100.dp else 6.dp)),
-            model = item.image,
-            contentScale = ContentScale.Crop,
-            failure = placeholder(R.drawable.placeholder),
-            loading = placeholder(R.drawable.placeholder),
-            contentDescription = "",
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 10.dp, end = 8.dp),
-        ) {
-            Text(text = item.name, color = com.music.aalap.ui.theme.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            val subtitle = when (item.type) {
-                "song" -> (if (item.songUrl.startsWith("episode:")) "Episode • ${item.singer}" else "Song • ${com.music.aalap.ui.components.shortArtists(item.singer, max = 1)}")
-                "artist" -> "Artist"
-                "album" -> "Album • ${item.singer}"
-                "show" -> "Podcast" + (if (item.singer.isNotBlank()) " • ${item.singer}" else "")
-                else -> ""
-            }
-            Text(text = subtitle, color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        }
-        Icon(
-            imageVector = Icons.Default.Close,
-            tint = com.music.aalap.ui.theme.TextMuted,
-            modifier = Modifier
-                .size(20.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { onRemove() },
-            contentDescription = "Remove",
-        )
-    }
-}
 
 @RequiresApi(Build.VERSION_CODES.S)
 @OptIn(ExperimentalGlideComposeApi::class, ExperimentalFoundationApi::class)
@@ -682,7 +580,7 @@ fun ArtistTopSongs(top: SearchViewModel.ArtistTop, onOpenArtist: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 6.dp)
             .pressSquish(0.97f)
-            .clip(RoundedCornerShape(20.dp)).background(com.music.aalap.ui.theme.Surface)
+            .glass(RoundedCornerShape(20.dp))
             .clickable { onOpenArtist() }.padding(14.dp),
     ) {
         GlideImage(
@@ -712,7 +610,7 @@ fun ArtistTopSongs(top: SearchViewModel.ArtistTop, onOpenArtist: () -> Unit) {
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun TopSongCard(song: SongsModel, byLyrics: Boolean, lyricLine: String = "", query: String = "", onPlay: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 6.dp).clip(RoundedCornerShape(20.dp)).background(com.music.aalap.ui.theme.Surface).clickable { onPlay() }) {
+    Column(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 6.dp).glass(RoundedCornerShape(20.dp)).clickable { onPlay() }) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(14.dp),

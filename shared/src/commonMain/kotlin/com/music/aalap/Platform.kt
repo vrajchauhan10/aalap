@@ -13,12 +13,6 @@ expect class StringCache<V : Any>() {
     fun clear()
 }
 
-/** DES/ECB/PKCS5 decryption (JioSaavn's fixed public key for its media links). */
-expect fun desEcbDecrypt(key: ByteArray, data: ByteArray): ByteArray
-
-/** AES-128-CBC with PKCS7 padding (Gaana's link encryption). */
-expect fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray
-
 /** Milliseconds since 1970, from the phone's clock. */
 expect fun nowMs(): Long
 

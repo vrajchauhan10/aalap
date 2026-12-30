@@ -35,6 +35,12 @@ internal object AalapLikes {
     }
 
     fun add(c: Context, song: SongsModel) = save(c, listOf(song) + all(c).filterNot { it.id == song.id })
+    /** Several at once ([songs] newest first), in one write. */
+    fun addAll(c: Context, songs: List<SongsModel>, without: Set<Int>) {
+        val have = all(c).filterNot { it.id in without }
+        val ids = have.mapTo(HashSet()) { it.id }
+        save(c, have + songs.filterNot { it.id in ids })
+    }
     fun remove(c: Context, id: Int) = all(c).let { list -> if (list.any { it.id == id }) save(c, list.filterNot { it.id == id }) }
 }
 

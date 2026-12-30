@@ -1,5 +1,9 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.frosted
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.music.aalap.ui.theme.glass
 import androidx.compose.animation.togetherWith
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.background
@@ -131,6 +135,15 @@ fun MiniPlayer(navController: NavHostController) {
             darkVibrantColor = color
         }
     }
+    // The pages' glow drifts to this song's colour (about a second, once per song).
+    androidx.compose.runtime.LaunchedEffect(darkVibrantColor) {
+        if (darkVibrantColor == com.music.aalap.ui.theme.Surface) return@LaunchedEffect
+        val t = com.music.aalap.ui.theme.BackdropTint
+        if (!t.hasSong) { t.color.snapTo(darkVibrantColor); t.hasSong = true }
+        else t.color.animateTo(darkVibrantColor, androidx.compose.animation.core.tween(1200))
+    }
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.music.aalap.ui.navigation.SheetCover.miniOnScreen = null } }
 
     var isLiked by remember {
         mutableStateOf(false)
@@ -159,18 +172,22 @@ fun MiniPlayer(navController: NavHostController) {
     // It drifts to the next cover's colour rather than jumping.
     val shownTint by androidx.compose.animation.animateColorAsState(
         darkVibrantColor, androidx.compose.animation.core.tween(600), label = "miniTint")
-    val cardColor = androidx.compose.ui.graphics.lerp(
-        com.music.aalap.ui.theme.Surface, shownTint, if (com.music.aalap.ui.theme.AalapPalette.isLight) 0.22f else 0.55f)
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
     // Liking from here: marigold petals drop through the bar and a gold border draws itself, left to right.
     val likeBurst = rememberBarCelebration()
     Column(
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .shadow(10.dp, cardShape)
-            .clip(cardShape)
-            .background(cardColor)
-            .barCelebration(likeBurst, 20.dp)
+            // Remembered so the player can grow out of exactly this box (only when it moves).
+            .onGloballyPositioned { c ->
+                val at = IntArray(2).also { rootView.getLocationOnScreen(it) }
+                com.music.aalap.ui.navigation.SheetCover.miniOnScreen = c.boundsInWindow().translate(at[0].toFloat(), at[1].toFloat())
+            }
+            // Frosted glass washed with the cover's colour (a lighter wash on cream): the page under
+            // it is blurred on Android 12+. Older phones: ~93% solid, as lighter the song titles
+            // scrolling under it showed through its own title (checked on the vivo).
+            .frosted(cardShape, tint = shownTint, tintAmount = if (com.music.aalap.ui.theme.AalapPalette.isLight) 0.22f else 0.55f, solidStrength = 1.5f)
+            .barCelebration(likeBurst, 22.dp)
             .padding(start = 10.dp, end = 10.dp, top = 4.dp)
             .clipToBounds()
     ) {

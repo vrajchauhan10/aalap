@@ -33,7 +33,9 @@ object VibeStore {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val cache = LruMap<String, Vibe>(8000)
     private val languages = LruMap<String, String>(8000)
-    private data class ArtistInfo(val feel: Map<Feel, Double>, val mass: Double, val language: String, val at: Long, val audioEnergy: Double? = null)
+    private data class ArtistInfo(val feel: Map<Feel, Double>, val mass: Double, val language: String, val at: Long, val audioEnergy: Double? = null,
+        /** Share of the artist's labelled songs that are in [language]. */
+        val languageShare: Double = 0.0)
     private val artists = LruMap<String, ArtistInfo>(3000)
     @kotlin.concurrent.Volatile private var trending: Pair<Long, Set<String>>? = null
 
@@ -72,7 +74,7 @@ object VibeStore {
         songs.forEach { s ->
             val d = direct(s, tags[s.id])
             d.maxByOrNull { it.value }?.takeIf { it.value >= 0.5 }?.let { (f, _) -> count[f] = (count[f] ?: 0.0) + 1; withEvidence++ }
-            s.info.language.takeIf { it.isNotBlank() }?.let { lang[it] = (lang[it] ?: 0) + 1 }
+            s.info.language.takeIf { it.isNotBlank() }?.let { LanguageGuess.canon(it) }?.let { lang[it] = (lang[it] ?: 0) + 1 }
         }
         val n = songs.size.coerceAtLeast(1).toDouble()
         val share = count.mapValues { it.value / n }
@@ -84,6 +86,7 @@ object VibeStore {
             feel = feel,
             mass = withEvidence.toDouble(),
             language = lang.maxByOrNull { it.value }?.key.orEmpty(),
+            languageShare = if (lang.isEmpty()) 0.0 else lang.values.max().toDouble() / lang.values.sum(),
             at = nowMs(),
             audioEnergy = measured.takeIf { it.size >= 2 }?.map { it.energy }?.average(),
         )
@@ -117,19 +120,56 @@ object VibeStore {
                 val n = HashMap<Feel, Double>()
                 var k = 0
                 ids.mapNotNull { nSongs[it] }.forEach { ns -> Vibe.addInto(n, direct(ns, nTags[ns.id]), 1.0); k++ }
-                if (k > 0) Vibe.addInto(raw, n, 0.7 / k * minOf(k, 6))
+                // What other apps play right after it is strong evidence once there's enough of it:
+                // up to 1.2 with 8 or more known neighbours (was at most 0.7, so one stray gym
+                // playlist outvoted sixteen romantic neighbours).
+                if (k > 0) Vibe.addInto(raw, n, 0.15 * minOf(k, 8) / k)
             }
             // Measured from the sound: the song's own, else its artist's typical energy.
             val own = audio[s.id]
+            // A measured calm song isn't "energetic" because a workout playlist carries it, nor a
+            // measured loud one "sad" or "chill".
+            own?.let { Vibe.agreeWithSound(raw, it.energy) }
             val v = Vibe.of(raw, Vibe.styles(s.title, s.info.album, s.artists)).withAudio(own?.energy ?: a.audioEnergy, own?.bpm)
             cache.put(s.id, v)
             out[s.id] = v
-            languages.put(s.id, s.info.language.ifBlank { a.language.ifBlank { guessLanguage(s.title, s.info.album) } }.lowercase())
+            // (The language isn't worked out here: a rougher guess saved at this point hid the
+            // careful one in [language], so "(Telugu)" in a title lost to its singer's usual Hindi.)
         }
         return out
     }
 
     fun vibe(context: Any?, song: Song): Vibe = vibes(context, listOf(song))[song.id] ?: Vibe.UNKNOWN
+
+    /**
+     * A blind test of how well songs are understood (debug, IO thread): for up to [sample] songs whose
+     * mood playlists agree, the mood is worked out again without those labels (from the title, the
+     * artist, what plays next to it and its sound) and compared. Returns (songs tested, right).
+     */
+    fun blindTest(context: Any?, sample: Int = 400): Pair<Int, Int> {
+        val db = RecoDb.get(context)
+        val moods = Feel.entries.map { it.name }.toSet()
+        val ids = Feel.entries.flatMap { db.idsWithTag(it.name, 0L, sample) }.distinct().shuffled(kotlin.random.Random(7)).take(sample)
+        val songs = db.songs(ids); val tags = db.tags(ids); val audio = db.audio(ids)
+        var tested = 0; var right = 0
+        for (id in ids) {
+            val s = songs[id] ?: continue
+            val own = tags[id].orEmpty()
+            val truth = own.filter { it.tag in moods }.maxByOrNull { it.weight }?.takeIf { it.weight >= 0.85 }?.let { Feel.valueOf(it.tag) } ?: continue
+            val raw = HashMap(direct(s, own.filter { it.tag !in moods }))
+            val a = artistInfo(db, SongMatcher.artistKeys(s.artists).firstOrNull().orEmpty())
+            if (a.feel.isNotEmpty()) Vibe.addInto(raw, a.feel, 1.4 * minOf(1.0, a.mass / 5.0))
+            val nIds = Source.entries.flatMap { src -> db.cachedList(id, src, NEIGHBOUR_AGE_MS).orEmpty().take(8) }.distinct().take(16)
+            val nSongs = db.songs(nIds); val nTags = db.tags(nSongs.keys)
+            val n = HashMap<Feel, Double>(); nSongs.values.forEach { ns -> Vibe.addInto(n, direct(ns, nTags[ns.id]), 1.0) }
+            if (nSongs.isNotEmpty()) Vibe.addInto(raw, n, 0.15 * minOf(nSongs.size, 8) / nSongs.size)
+            audio[id]?.let { Vibe.agreeWithSound(raw, it.energy) }
+            val guess = raw.maxByOrNull { it.value }?.key ?: continue
+            tested++
+            if (guess == truth) right++
+        }
+        return tested to right
+    }
 
     /** Debug: where a song's feel comes from (its words and labels, its artist, what plays next to it). */
     fun explain(context: Any?, song: Song): String {
@@ -144,20 +184,14 @@ object VibeStore {
             "artist[${m(a.feel)} known=${a.mass.toInt()}] next(${ns.size})[${m(n)}]"
     }
 
-    /** The song's language, or its artist's usual one. */
+    /** The song's language (Urdu counts as Hindi), or the best guess ([LanguageGuess.resolve]); "" when unknown. */
     fun language(context: Any?, song: Song): String {
-        song.info.language.takeIf { it.isNotBlank() }?.let { return indianTitleWins(it.lowercase(), song) }
+        song.info.language.takeIf { it.isNotBlank() }?.let { return indianTitleWins(LanguageGuess.canon(it), song) }
         languages.get(song.id)?.let { return it }
-        val key = SongMatcher.artistKeys(song.artists).firstOrNull().orEmpty()
-        // What the song says about itself first ("(Telugu)", Tamil letters), then its singers.
-        return LanguageGuess.labelled(song.title, song.info.album)
-            .ifBlank { LanguageGuess.script(song.title + " " + song.artists) }
-            .ifBlank { artistInfo(RecoDb.get(context), key).language }
-            .ifBlank { LanguageGuess.ofArtist(song.artists) }
-            .ifBlank { guessLanguage(song.title, song.info.album) }
-            // Learned from the language playlists it's on (Trainer).
-            .ifBlank { labels(context, song).language }
-            .lowercase()
+        val artist = artistInfo(RecoDb.get(context), SongMatcher.artistKeys(song.artists).firstOrNull().orEmpty())
+        return LanguageGuess.resolve(song.title, song.info.album, song.artists, artist.language, artist.languageShare) {
+            labels(context, song).language // learned from the language playlists it's on (Trainer)
+        }
             // English from tags, but the title clearly reads Indian (a bhajan on an English chill
             // playlist): the title wins. Such songs had made a bhajan queue "English".
             .let { indianTitleWins(it, song) }

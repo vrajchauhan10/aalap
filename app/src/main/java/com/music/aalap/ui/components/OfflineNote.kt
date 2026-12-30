@@ -1,5 +1,6 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,8 +26,7 @@ fun OfflineNote(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         androidx.compose.foundation.layout.Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFFB547)))

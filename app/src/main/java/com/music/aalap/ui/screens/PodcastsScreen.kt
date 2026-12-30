@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +95,7 @@ fun PodcastsScreen(navController: NavController) {
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(AppBackground).statusBarsPadding(),
+        modifier = Modifier.fillMaxSize().background(AppBackground).statusBarsSteady(),
         contentPadding = PaddingValues(bottom = com.music.aalap.ui.components.BottomClearance),
     ) {
         item {
@@ -277,8 +279,7 @@ fun PodcastHistoryBlock(navController: NavController) {
         last?.let { pr ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                    .background(SurfaceHigh).clickable { playEpisode(player, pr.episode, context) }.padding(10.dp),
+                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().glass(RoundedCornerShape(18.dp)).clickable { playEpisode(player, pr.episode, context) }.padding(10.dp),
             ) {
                 GlideImage(model = pr.episode.coverUri, contentDescription = null, contentScale = ContentScale.Crop,
                     loading = placeholder(R.drawable.placeholder), failure = placeholder(R.drawable.placeholder),

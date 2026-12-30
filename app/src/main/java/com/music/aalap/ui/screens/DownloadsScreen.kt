@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import androidx.lifecycle.repeatOnLifecycle
 import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -122,7 +123,8 @@ fun DownloadsScreen(navController: NavController) {
             val snap = com.music.aalap.di.Downloads.downloadingSnapshot()
             if (snap.size != inProgress.size) songs = getDownloadedSongs(context)
             inProgress = snap
-            kotlinx.coroutines.delay(400)
+            // Nothing downloading: a slow look is enough to notice one starting.
+            kotlinx.coroutines.delay(if (snap.isEmpty()) 2_000 else 1_000)
         }
     } }
 
@@ -240,7 +242,7 @@ fun DownloadsScreen(navController: NavController) {
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(com.music.aalap.ui.theme.Surface)
+                            modifier = Modifier.glass(RoundedCornerShape(50))
                                 .clickable(enabled = shown.isNotEmpty()) {
                                     playerViewModel.playAll(com.music.aalap.data.preferences.smartShuffled(context, shown), "Downloaded", context)
                                 }
@@ -388,8 +390,8 @@ private fun DlChip(label: String, on: Boolean, onClick: () -> Unit) {
         color = if (on) com.music.aalap.ui.theme.OnSaffron else com.music.aalap.ui.theme.TextPrimary,
         fontSize = 13.sp,
         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-        modifier = Modifier.clip(RoundedCornerShape(50))
-            .background(if (on) AppPalette else com.music.aalap.ui.theme.SurfaceHigh)
+        modifier = Modifier.glass(RoundedCornerShape(50))
+            .background(if (on) AppPalette else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )

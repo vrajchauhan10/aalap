@@ -123,7 +123,7 @@ class MyApplication : Application(), androidx.appfunctions.service.AppFunctionCo
         // Meld searches/browses with the same signed-in account used by /player.
         // Leaving this false makes search anonymous and can return the clean edit.
         YouTube.useLoginForBrowse = hasValidSavedLogin
-        // Keep the Spotify + YouTube Music library fresh: hourly in the background,
+        // Keep the Spotify + YouTube Music library fresh: every 3 hours in the background,
         // and on launch when the last YouTube sync is over an hour old.
         com.music.aalap.data.api.LibrarySyncWorker.schedule(this)
         if (hasValidSavedLogin) appScope.launch {

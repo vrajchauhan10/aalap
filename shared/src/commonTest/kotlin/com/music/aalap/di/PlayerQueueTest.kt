@@ -124,4 +124,13 @@ class PlayerQueueTest {
         assertNull(ShuffleRules.turnOff(songs(3), null, 1))
         assertNull(ShuffleRules.turnOff(songs(3), songs(2), 3))
     }
+
+    @Test fun tappedSongPlaysEvenWhenTheListHasRepeats() {
+        // A playlist with song 2 twice: tapping song 4 (position 4) must start song 4, not song 5.
+        val q = PlayerQueue()
+        val list = listOf(s(1), s(2), s(3), s(2), s(4), s(5))
+        assertEquals(4, q.start(list, startAt = 4)?.id)
+        assertEquals(5, q.start(list, startAt = 5)?.id)
+        assertEquals(2, q.start(list, startAt = 3)?.id)
+    }
 }

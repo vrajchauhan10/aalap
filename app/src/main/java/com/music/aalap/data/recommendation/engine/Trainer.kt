@@ -18,8 +18,9 @@ import kotlinx.coroutines.launch
  * playlists gets each label, so "romantic" and "90s" and "sufi" add up into one picture.
  * Labels also say the song's language, for songs whose language nothing else told.
  *
- * Runs at most once a week, only on Wi-Fi, one request at a time with pauses: a few minutes of
- * light network work in the background, no work per song.
+ * Runs once a week, only on Wi-Fi, one request at a time with pauses, no work per song. While it
+ * knows fewer than [TrainerRules.GROW_TARGET] songs a round can come every 6 hours on Wi-Fi (your
+ * languages only), each reading new playlists, until it does.
  */
 object Trainer {
     private const val TAG = "Trainer"
@@ -75,7 +76,11 @@ object Trainer {
         }
         // v4: playlists are also kept as sentences for the music model.
         val key = langs.joinToString(",") + "#v4"
-        val due = force || p.getString("langs", null) != key || System.currentTimeMillis() - p.getLong("at", 0) > WEEK
+        val since = System.currentTimeMillis() - p.getLong("at", 0)
+        // Still small: learn again soon (on Wi-Fi), round after round, until it knows enough songs.
+        val grow = p.getLong("at", 0) > 0 && TrainerRules.growing(
+            runCatching { RecoDb.get(c).knowledge().songs }.getOrDefault(Int.MAX_VALUE), since, com.music.aalap.data.preferences.OfflineState.unmetered)
+        val due = force || grow || p.getString("langs", null) != key || since > WEEK
         if (!due) return
         // The first round runs on any network (a few MB, once): without it nothing knows its era or
         // genre. Weekly refreshes wait for Wi-Fi.
@@ -104,8 +109,10 @@ object Trainer {
                     if (!force && !firstRound && !newLanguage && !com.music.aalap.data.preferences.OfflineState.unmetered) break
                     // The other languages only on Wi-Fi; the round resumes there next time.
                     if (pair.first !in core && !com.music.aalap.data.preferences.OfflineState.unmetered) break
+                    // Growth rounds read your languages only: the others get their weekly round.
+                    if (grow && pair.first !in core) { done = i + 1; continue }
                     val (lang, feed) = pair
-                    runCatching { learn(api, db, lang, feed) }.onFailure { Log.w(TAG, "${feed.query}: $it") }
+                    runCatching { learn(api, db, lang, feed, p.getInt("round", 0)) }.onFailure { Log.w(TAG, "${feed.query}: $it") }
                     done = i + 1
                     p.edit().putString("langs", key).putInt("done", done).apply()
                     delay(1_500)
@@ -117,7 +124,9 @@ object Trainer {
                         runCatching { db.clearLearnedTagsBefore(before) }
                         p.edit().remove("purge_before").apply()
                     }
-                    p.edit().putLong("at", System.currentTimeMillis()).putInt("done", 0).putString("langs", key).apply()
+                    // The next round reads the next playlists of each feed.
+                    p.edit().putLong("at", System.currentTimeMillis()).putInt("done", 0).putString("langs", key)
+                        .putInt("round", p.getInt("round", 0) + 1).apply()
                     VibeStore.invalidate()
                     Log.d(TAG, "round done: ${all.size} feeds in ${langs.joinToString()}")
                 }
@@ -155,6 +164,6 @@ object Trainer {
                 .filterIsInstance<Response.Success<List<SongsModel>>>().firstOrNull()?.data.orEmpty().take(max)
     }
 
-    private suspend fun learn(api: com.music.aalap.data.api.Api, db: RecoDb, lang: String, feed: TrainerFeed) =
-        TrainerRules.learn(ApiPlaylists(api), db, lang, feed, com.music.aalap.data.preferences.OfflineState.unmetered)
+    private suspend fun learn(api: com.music.aalap.data.api.Api, db: RecoDb, lang: String, feed: TrainerFeed, round: Int) =
+        TrainerRules.learn(ApiPlaylists(api), db, lang, feed, com.music.aalap.data.preferences.OfflineState.unmetered, round)
 }

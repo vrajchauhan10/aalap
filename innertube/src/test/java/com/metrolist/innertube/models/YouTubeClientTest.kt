@@ -38,4 +38,15 @@ class YouTubeClientTest {
         assertEquals(YouTubeClient.WEB_REMIX, YouTubeClient.forStreamUrl(webUrl))
         assertEquals(YouTubeClient.ANDROID_VR_1_43_32, YouTubeClient.forStreamUrl(legacyVrUrl))
     }
+
+    @Test
+    fun visionProSendsItsUserAgentInTheRequestOthersDoNot() {
+        val locale = YouTubeLocale(gl = "IN", hl = "en")
+        // Without it YouTube cut the audio off part-way (403 after the first chunk).
+        assertEquals(YouTubeClient.VISIONOS.userAgent, YouTubeClient.VISIONOS.toContext(locale, "vd", null).client.userAgent)
+        assertNull(YouTubeClient.ANDROID_MUSIC.toContext(locale, "vd", null).client.userAgent)
+        assertEquals("https://www.youtube.com/youtubei/v1/player", YouTubeClient.VISIONOS.playerApiUrl)
+        val url = "https://r.example.googlevideo.com/videoplayback?c=VISIONOS&cver=1.02"
+        assertEquals(YouTubeClient.VISIONOS, YouTubeClient.forStreamUrl(url))
+    }
 }

@@ -1,5 +1,6 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,8 +86,8 @@ fun LanguagesScreen(navController: NavController, firstTime: Boolean) {
                         (if (on) "✓  " else "") + label,
                         color = if (on) OnSaffron else TextPrimary, fontSize = 15.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.clip(RoundedCornerShape(50))
-                            .background(if (on) Saffron else Surface)
+                        modifier = Modifier.glass(RoundedCornerShape(50))
+                            .background(if (on) Saffron else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { levels = levels + (code to if (on) 0 else 2) }
                             .padding(horizontal = 18.dp, vertical = 11.dp),
                     )
@@ -131,8 +132,8 @@ fun LanguagesScreen(navController: NavController, firstTime: Boolean) {
                             label,
                             color = if (on) OnSaffron else TextPrimary, fontSize = 15.sp,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier.clip(RoundedCornerShape(50))
-                                .background(if (on) Saffron else Surface)
+                            modifier = Modifier.glass(RoundedCornerShape(50))
+                                .background(if (on) Saffron else androidx.compose.ui.graphics.Color.Transparent)
                                 .clickable { levels = levels.mapValues { (k, v) -> if (v <= 0) 0 else if (k == code) 3 else 2 } }
                                 .padding(horizontal = 18.dp, vertical = 11.dp),
                         )
@@ -150,7 +151,7 @@ fun LanguagesScreen(navController: NavController, firstTime: Boolean) {
                         Text(label, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(8.dp))
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Surface).padding(4.dp),
+                            Modifier.fillMaxWidth().glass(RoundedCornerShape(50)).padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             (1..3).forEach { i ->
@@ -175,8 +176,8 @@ fun LanguagesScreen(navController: NavController, firstTime: Boolean) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (firstTime) 20.dp else 190.dp)
-                .fillMaxWidth().clip(RoundedCornerShape(50))
-                .background(if (anyOn) Saffron else SurfaceHigh)
+                .fillMaxWidth().glass(RoundedCornerShape(50))
+                .background(if (anyOn) Saffron else androidx.compose.ui.graphics.Color.Transparent)
                 .clickable(enabled = anyOn) {
                     RecoPrefs.setLanguageLevels(context, levels)
                     RecoPrefs.setMixLanguages(context, mixOn)

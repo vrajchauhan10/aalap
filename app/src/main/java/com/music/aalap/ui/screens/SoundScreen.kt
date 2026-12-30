@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,7 +98,7 @@ fun SoundScreen(navController: NavController) {
         modifier = Modifier
             .fillMaxSize()
             .background(AppBackground)
-            .statusBarsPadding()
+            .statusBarsSteady()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
@@ -128,8 +130,8 @@ fun SoundScreen(navController: NavController) {
                         fontSize = 13.sp,
                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (sel) Saffron else SurfaceHigh)
+                            .glass(RoundedCornerShape(50))
+                            .background(if (sel) Saffron else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable(enabled = eqOn) {
                                 preset = p; setEqPreset(context, p)
                                 gains = currentEqGains(context); push()
@@ -144,9 +146,7 @@ fun SoundScreen(navController: NavController) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Surface)
-                    .border(1.dp, Hairline, RoundedCornerShape(20.dp))
+                    .glass(RoundedCornerShape(20.dp))
                     .padding(vertical = 16.dp),
             ) {
                 gains.forEachIndexed { i, db ->
@@ -239,7 +239,7 @@ private fun EqBand(db: Float, label: String, enabled: Boolean, onChange: (Float)
                 },
         ) {
             // Track, then a fill from the bottom up to the band's level.
-            Box(Modifier.width(8.dp).height(heightDp).clip(RoundedCornerShape(4.dp)).background(SurfaceHigh))
+            Box(Modifier.width(8.dp).height(heightDp).glass(RoundedCornerShape(4.dp)))
             val fraction = ((db + EQ_RANGE_DB) / (2 * EQ_RANGE_DB)).coerceIn(0.03f, 1f)
             Box(Modifier.width(8.dp).height(heightDp * fraction).clip(RoundedCornerShape(4.dp)).background(Saffron))
         }

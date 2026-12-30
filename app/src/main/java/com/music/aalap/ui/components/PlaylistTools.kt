@@ -1,5 +1,6 @@
 package com.music.aalap.ui.components
 
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -149,7 +150,7 @@ fun AddSongsSheet(playlistId: String, onDismiss: () -> Unit) {
                         }
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(32.dp).clip(CircleShape).background(if (added) Saffron else SurfaceHigh),
+                            modifier = Modifier.size(32.dp).glass(CircleShape).background(if (added) Saffron else androidx.compose.ui.graphics.Color.Transparent),
                         ) {
                             Icon(if (added) Icons.Default.Check else Icons.Default.Add, contentDescription = if (added) "Added" else "Add",
                                 tint = if (added) OnSaffron else TextPrimary, modifier = Modifier.size(18.dp))
@@ -178,7 +179,7 @@ fun AalapPlaylistActions(onAdd: () -> Unit, onRename: () -> Unit, onDelete: () -
 private fun Pill(text: String, filled: Boolean = false, onClick: () -> Unit) {
     Text(
         text, color = if (filled) OnSaffron else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (filled) Saffron else SurfaceHigh)
+        modifier = Modifier.glass(RoundedCornerShape(50)).background(if (filled) Saffron else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
     )
 }

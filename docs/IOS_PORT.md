@@ -16,6 +16,13 @@ Android app at any step. Each phase ends with Android building and its tests pas
 | 4 | YouTube stream resolution on iOS (no NewPipe/Rhino: JavaScriptCore for cipher/n-transform) | |
 | 5 | Recommendations DB (SQLite), lyrics, Canvas, settings, the rest | |
 
+## Where iPhone code lives (Dec 2026)
+Everything iPhone-only is under `iosApp/`: Swift in `AalapIOS/` + `AalapWidget/`, Kotlin in
+`core/` (Gradle module `:ios-core`, which builds `AalapShared.framework`). It depends on `:shared`
+and `:spotify`; nothing depends on it. `:app` depends on `:shared` only, so an iPhone change can't
+alter the Android app. `:shared` has no network or Spotify dependency any more. Older notes below
+that say `shared/core/…` mean `iosApp/core/…`.
+
 ## Requirements
 - Xcode (full app, not Command Line Tools): `sudo xcode-select -s /Applications/Xcode.app`.
 - Install on a phone: sideload with Xcode (free Apple ID: re-sign every 7 days; paid
@@ -44,7 +51,18 @@ Android app at any step. Each phase ends with Android building and its tests pas
   opens `sidestore://install?url=…` (AltStore, then the release page as fallbacks).
 - SideStore refreshes the 7-day free signature by itself on Wi-Fi; free accounts allow 3 sideloaded apps.
 
-## YouTube on iOS (not done)
+## YouTube audio on iPhone — on (2026-12-23): the Vision Pro player
+`YouTubeStream.audioUrl` asks YouTube's `VISIONOS` player (client 101, version 1.02, Safari-on-Mac
+User-Agent, visitorData from a WEB_REMIX browse). It answers with direct itag 140 m4a links (~130 kbps)
+that download in full: probed on three songs, ranges at the start, middle and end all 206, also with
+AVPlayer's own `AppleCoreMedia` User-Agent. The `userAgent` field **inside** the request's client
+context is required: without it two of three songs 403'd after the first chunk. No PO token, no
+cipher, no JavaScript, so `PoTokenWebView` is not started. yt-dlp 2026.12.12's `visionos` client
+downloaded the same full file (8,206,252 bytes). Android got the same client (`YouTubeClient.VISIONOS`,
+first in `STREAM_FALLBACK_CLIENTS`; `userAgentInContext`). It's an unreleased YouTube client and
+may stop working: the older notes below describe the alternatives.
+
+## YouTube on iOS (history)
 Probe 2026-12-11: IOS client gives a direct itag 140 URL but only the first 1 MiB downloads
 without a PO token (403 after); ANDROID_VR clients answer LOGIN_REQUIRED from this network.
 Needs the PoToken generator (`com.metrolist.music.utils.potoken`, BotGuard in a WebView)

@@ -1,5 +1,7 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -191,7 +193,7 @@ fun HistoryScreen(navController: NavController) {
             }
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 200.dp),
-                modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                modifier = Modifier.fillMaxSize().statusBarsSteady(),
             ) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(16.dp, 14.dp)) {
@@ -258,7 +260,7 @@ fun HistoryScreen(navController: NavController) {
                                 val name = r.entry.artist()
                                 val image = r.entry.image
                                 Box(
-                                    modifier = Modifier.size(width = 220.dp, height = 290.dp).clip(RoundedCornerShape(16.dp)).background(SurfaceHigh),
+                                    modifier = Modifier.size(width = 220.dp, height = 290.dp).glass(RoundedCornerShape(16.dp)),
                                 ) {
                                     GlideImage(
                                         model = image, contentDescription = name, contentScale = ContentScale.Crop,
@@ -308,7 +310,7 @@ fun HistoryScreen(navController: NavController) {
                                 Text(entry.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(com.music.aalap.ui.components.shortArtists(entry.singer), color = TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 // Share of plays compared with your #1.
-                                Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(SurfaceHigh)) {
+                                Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(3.dp).glass(RoundedCornerShape(2.dp))) {
                                     Box(Modifier.fillMaxWidth(r.plays.toFloat() / maxPlays).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Saffron.copy(alpha = 0.8f)))
                                 }
                             }

@@ -16,7 +16,7 @@ plugins {
 // 2.2. Android (jvm) keeps the same Ktor as the rest of the app. Remove once Kotlin is upgraded.
 val ktorForKotlin22 = "3.3.3"
 subprojects {
-    if (name == "spotify" || name == "shared") {
+    if (name == "spotify" || name == "shared" || name == "ios-core") {
         configurations.configureEach {
             if (!name.startsWith("jvm")) {
                 resolutionStrategy.eachDependency {

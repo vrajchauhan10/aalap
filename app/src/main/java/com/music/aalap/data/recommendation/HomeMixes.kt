@@ -86,7 +86,7 @@ object HomeMixes {
 
     suspend fun yourMix(c: Context, force: Boolean = false): List<SongsModel> {
         val stamp = window3h()
-        if (!force) readSongs("yourmix", stamp)?.let { return it }
+        if (!force) readSongs("yourmix", stamp)?.let { return com.music.aalap.data.recommendation.engine.Feedback.keep(c, it) }
         val songs = com.music.aalap.data.recommendation.engine.LanguageFilter.keep(c, AalapRadio.yourMix(c, salt = stamp.hashCode().toLong()))
         writeSongs("yourmix", stamp, songs)
         return songs
@@ -109,7 +109,7 @@ object HomeMixes {
             prefs(c).edit().putInt("quick.gen", prefs(c).getInt("quick.gen", 0) + 1).apply()
             return quickPicks(c, force = false)
         }
-        readSongs("quick", stamp)?.let { return it }
+        readSongs("quick", stamp)?.let { return com.music.aalap.data.recommendation.engine.Feedback.keep(c, it) }
         val rnd = Random(stamp.hashCode().toLong())
         val history = com.music.aalap.data.preferences.getListeningHistory(c)
         val heard = history.mapTo(HashSet()) { it.songId }
@@ -163,7 +163,7 @@ object HomeMixes {
             if (n >= newKept.size) while (out.size < 24 && k < known.size) out += known[k++]
         }
         val result = Diversifier.spreadArtists(com.music.aalap.data.recommendation.engine.LanguageFilter.keep(c,
-            com.music.aalap.data.recommendation.engine.MixClean.songs(out.distinctBy { it.id }))) { it.singer }
+            com.music.aalap.data.recommendation.engine.MixClean.songs(com.music.aalap.data.recommendation.engine.Feedback.keep(c, out.distinctBy { it.id })))) { it.singer }
         // The last three sets are remembered, so the next one leads with other songs.
         val shownBefore = prefs(c).getString("quick.shownList", "").orEmpty().split(',').filter { it.isNotBlank() }
         val keep = (result.map { "${it.id}" } + shownBefore).take(72)
@@ -270,7 +270,8 @@ object HomeMixes {
     suspend fun todayPlaylist(c: Context, force: Boolean = false): List<TodaySong> = coroutineScope {
         val stamp = today()
         val p = prefs(c)
-        if (!force && p.getString("today.stamp", null) == stamp) readToday()?.takeIf { it.size >= 25 }?.let { return@coroutineScope it }
+        if (!force && p.getString("today.stamp", null) == stamp) readToday()?.takeIf { it.size >= 25 }
+            ?.let { return@coroutineScope com.music.aalap.data.recommendation.engine.Feedback.keepBy(c, it) { t -> t.song } }
         QueueEngine.ensureImported(c)
         val rnd = Random(stamp.hashCode().toLong())
         val trendingJob = async { chart(c, VIRAL50_INDIA) }
@@ -306,7 +307,8 @@ object HomeMixes {
             }
         }
         // Only your languages, whichever list a song came from (charts, likes, taste).
-        val ordered = Diversifier.spreadArtists(com.music.aalap.data.recommendation.engine.LanguageFilter.keepBy(c, unique) { it.first }) { it.first.singer }.take(30)
+        val ordered = Diversifier.spreadArtists(com.music.aalap.data.recommendation.engine.LanguageFilter.keepBy(c,
+            com.music.aalap.data.recommendation.engine.Feedback.keepBy(c, unique) { it.first }) { it.first }) { it.first.singer }.take(30)
         // Mark songs that fit your taste closely, whatever brought them in.
         val profile = Personalizer.profile(c)
         val result = ordered.map { (s, why) ->
@@ -459,7 +461,7 @@ object HomeMixes {
      */
     suspend fun dailyMixes(c: Context, force: Boolean = false): List<Mix> = coroutineScope {
         val stamp = today()
-        if (!force) readMixes("daily", stamp)?.let { return@coroutineScope it }
+        if (!force) readMixes("daily", stamp)?.let { saved -> return@coroutineScope saved.map { it.copy(songs = com.music.aalap.data.recommendation.engine.Feedback.keep(c, it.songs)) } }
         QueueEngine.ensureImported(c)
         val artists = topArtists(c, 8)
         if (artists.isEmpty()) return@coroutineScope emptyList()
@@ -479,7 +481,7 @@ object HomeMixes {
                 }.getOrDefault(emptyList())
                 val songs = ArrayList<SongsModel>()
                 for (j in 0 until maxOf(familiar.size, fresh.size)) { familiar.getOrNull(j)?.let(songs::add); fresh.getOrNull(j)?.let(songs::add) }
-                val list = Diversifier.spreadArtists(com.music.aalap.data.recommendation.engine.MixClean.songs(songs.distinctBy { it.id }).take(30)) { it.singer }
+                val list = Diversifier.spreadArtists(com.music.aalap.data.recommendation.engine.MixClean.songs(com.music.aalap.data.recommendation.engine.Feedback.keep(c, songs.distinctBy { it.id })).take(30)) { it.singer }
                 Mix(
                     title = "Daily Mix ${i + 1}",
                     subtitle = group.joinToString(", ") + " and more",

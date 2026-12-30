@@ -10,13 +10,23 @@
 		A1000000000000000000B101 /* AalapWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F101 /* AalapWidget.swift */; };
 		A1000000000000000000B102 /* SharedNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F103 /* SharedNowPlaying.swift */; };
 		A1000000000000000000B103 /* SharedNowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F103 /* SharedNowPlaying.swift */; };
+		A1000000000000000000B0A6 /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A6 /* WidgetIntents.swift */; };
+		A1000000000000000000B0A7 /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A6 /* WidgetIntents.swift */; };
 		A1000000000000000000B104 /* AalapWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0FE /* AalapWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A1000000000000000000B001 /* AalapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F001 /* AalapApp.swift */; };
 		A1000000000000000000B002 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F002 /* WelcomeView.swift */; };
+		A1000000000000000000B0A1 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A1 /* TodayView.swift */; };
+		A1000000000000000000B0A2 /* CraftArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A2 /* CraftArt.swift */; };
+		A1000000000000000000B0A3 /* LikeEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A3 /* LikeEffects.swift */; };
+		A1000000000000000000B0A4 /* PlaybackCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A4 /* PlaybackCheck.swift */; };
+		A1000000000000000000B0A5 /* CoverCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A5 /* CoverCache.swift */; };
+		A1000000000000000000B0A8 /* StoryShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F0A8 /* StoryShare.swift */; };
 		A1000000000000000000B003 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F003 /* Player.swift */; };
 		A1000000000000000000B004 /* Screens.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F004 /* Screens.swift */; };
 		A1000000000000000000B005 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F005 /* PlayerView.swift */; };
 		A1000000000000000000BA01 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000FA01 /* Assets.xcassets */; };
+		A1000000000000000000BA0B /* Parisienne.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000FA0B /* Parisienne.ttf */; };
+		A1000000000000000000BA0A /* GreatVibes.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000FA0A /* GreatVibes.ttf */; };
 		A1000000000000000000B006 /* Stores.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F006 /* Stores.swift */; };
 		A1000000000000000000B007 /* PoTokenWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F007 /* PoTokenWebView.swift */; };
 		A1000000000000000000BA02 /* po_token.html in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000FA03 /* po_token.html */; };
@@ -60,14 +70,23 @@
 		A1000000000000000000F101 /* AalapWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AalapWidget.swift; sourceTree = "<group>"; };
 		A1000000000000000000F102 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000000000000000000F103 /* SharedNowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedNowPlaying.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A6 /* WidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetIntents.swift; sourceTree = "<group>"; };
 		A1000000000000000000F0FE /* AalapWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AalapWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000F001 /* AalapApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AalapApp.swift; sourceTree = "<group>"; };
 		A1000000000000000000F002 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A1 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A2 /* CraftArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CraftArt.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A3 /* LikeEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LikeEffects.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A4 /* PlaybackCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackCheck.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A5 /* CoverCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverCache.swift; sourceTree = "<group>"; };
+		A1000000000000000000F0A8 /* StoryShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoryShare.swift; sourceTree = "<group>"; };
 		A1000000000000000000F003 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
 		A1000000000000000000F004 /* Screens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screens.swift; sourceTree = "<group>"; };
 		A1000000000000000000F005 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
 		A1000000000000000000F006 /* Stores.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stores.swift; sourceTree = "<group>"; };
 		A1000000000000000000FA01 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1000000000000000000FA0B /* Parisienne.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Parisienne.ttf; sourceTree = "<group>"; };
+		A1000000000000000000FA0A /* GreatVibes.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = GreatVibes.ttf; sourceTree = "<group>"; };
 		A1000000000000000000FA02 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000000000000000000F0FF /* Aalap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aalap.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000F007 /* PoTokenWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoTokenWebView.swift; sourceTree = "<group>"; };
@@ -117,6 +136,12 @@
 			children = (
 				A1000000000000000000F001 /* AalapApp.swift */,
 				A1000000000000000000F002 /* WelcomeView.swift */,
+				A1000000000000000000F0A1 /* TodayView.swift */,
+				A1000000000000000000F0A2 /* CraftArt.swift */,
+				A1000000000000000000F0A3 /* LikeEffects.swift */,
+				A1000000000000000000F0A4 /* PlaybackCheck.swift */,
+				A1000000000000000000F0A5 /* CoverCache.swift */,
+				A1000000000000000000F0A8 /* StoryShare.swift */,
 				A1000000000000000000F003 /* Player.swift */,
 				A1000000000000000000F004 /* Screens.swift */,
 				A1000000000000000000F005 /* PlayerView.swift */,
@@ -125,8 +150,11 @@
 				A1000000000000000000F008 /* Shortcuts.swift */,
 				A1000000000000000000F009 /* EqTap.swift */,
 				A1000000000000000000F103 /* SharedNowPlaying.swift */,
+				A1000000000000000000F0A6 /* WidgetIntents.swift */,
 				A1000000000000000000FA03 /* po_token.html */,
 				A1000000000000000000FA01 /* Assets.xcassets */,
+				A1000000000000000000FA0B /* Parisienne.ttf */,
+				A1000000000000000000FA0A /* GreatVibes.ttf */,
 				A1000000000000000000FA02 /* Info.plist */,
 			);
 			path = AalapIOS;
@@ -224,7 +252,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Builds the shared Kotlin code (:shared, with :spotify) for the device or simulator\n# being built, and puts AalapShared.framework where FRAMEWORK_SEARCH_PATHS points.\nif [ \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" = \"YES\" ]; then exit 0; fi\nexport JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}\"\nexport ANDROID_HOME=\"${ANDROID_HOME:-$HOME/Library/Android/sdk}\"\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+			shellScript = "# Builds the iPhone Kotlin code (:ios-core, with :shared and :spotify) for the device or simulator\n# being built, and puts AalapShared.framework where FRAMEWORK_SEARCH_PATHS points.\nif [ \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" = \"YES\" ]; then exit 0; fi\nexport JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}\"\nexport ANDROID_HOME=\"${ANDROID_HOME:-$HOME/Library/Android/sdk}\"\ncd \"$SRCROOT/..\"\n./gradlew :ios-core:embedAndSignAppleFrameworkForXcode\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -241,6 +269,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000BA01 /* Assets.xcassets in Resources */,
+				A1000000000000000000BA0B /* Parisienne.ttf in Resources */,
+				A1000000000000000000BA0A /* GreatVibes.ttf in Resources */,
 				A1000000000000000000BA02 /* po_token.html in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -254,6 +284,7 @@
 			files = (
 				A1000000000000000000B101 /* AalapWidget.swift in Sources */,
 				A1000000000000000000B102 /* SharedNowPlaying.swift in Sources */,
+				A1000000000000000000B0A6 /* WidgetIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -263,6 +294,12 @@
 			files = (
 				A1000000000000000000B001 /* AalapApp.swift in Sources */,
 				A1000000000000000000B002 /* WelcomeView.swift in Sources */,
+				A1000000000000000000B0A1 /* TodayView.swift in Sources */,
+				A1000000000000000000B0A2 /* CraftArt.swift in Sources */,
+				A1000000000000000000B0A3 /* LikeEffects.swift in Sources */,
+				A1000000000000000000B0A4 /* PlaybackCheck.swift in Sources */,
+				A1000000000000000000B0A5 /* CoverCache.swift in Sources */,
+				A1000000000000000000B0A8 /* StoryShare.swift in Sources */,
 				A1000000000000000000B003 /* Player.swift in Sources */,
 				A1000000000000000000B004 /* Screens.swift in Sources */,
 				A1000000000000000000B005 /* PlayerView.swift in Sources */,
@@ -271,6 +308,7 @@
 				A1000000000000000000B008 /* Shortcuts.swift in Sources */,
 				A1000000000000000000B009 /* EqTap.swift in Sources */,
 				A1000000000000000000B103 /* SharedNowPlaying.swift in Sources */,
+				A1000000000000000000B0A7 /* WidgetIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -281,9 +319,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 115;
+				CURRENT_PROJECT_VERSION = 117;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AalapWidget/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = AalapWidget/AalapWidget.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -291,7 +330,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 9.9.0;
+				MARKETING_VERSION = 9.11.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.music.aalap.ios.widget;
 				PRODUCT_NAME = AalapWidget;
 				SKIP_INSTALL = YES;
@@ -305,9 +344,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 115;
+				CURRENT_PROJECT_VERSION = 117;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AalapWidget/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = AalapWidget/AalapWidget.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -315,7 +355,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 9.9.0;
+				MARKETING_VERSION = 9.11.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.music.aalap.ios.widget;
 				PRODUCT_NAME = AalapWidget;
 				SKIP_INSTALL = YES;
@@ -422,22 +462,23 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 115;
-				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				CURRENT_PROJECT_VERSION = 117;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AalapIOS/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = AalapIOS/Aalap.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 9.9.0;
+				MARKETING_VERSION = 9.11.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -456,22 +497,23 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 115;
-				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				CURRENT_PROJECT_VERSION = 117;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AalapIOS/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = AalapIOS/Aalap.entitlements;
 				INFOPLIST_KEY_CFBundleDisplayName = Aalap;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = NO;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = "$(RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 9.9.0;
+				MARKETING_VERSION = 9.11.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",

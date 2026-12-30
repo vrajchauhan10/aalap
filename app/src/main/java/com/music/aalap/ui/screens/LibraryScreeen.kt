@@ -1,5 +1,8 @@
 package com.music.aalap.ui.screens
 
+import com.music.aalap.ui.theme.statusBarsSteady
+import com.music.aalap.ui.theme.glass
+import com.music.aalap.ui.theme.aalapBackdrop
 import com.music.aalap.ui.components.pressSquish
 import androidx.compose.animation.togetherWith
 import com.bumptech.glide.integration.compose.placeholder
@@ -153,8 +156,8 @@ fun LibraryScreen(navController: NavController) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(com.music.aalap.ui.theme.AppBackground)
-                .statusBarsPadding()
+                .aalapBackdrop()
+                .statusBarsSteady()
         ) {
             // ── Header ──
             Row(
@@ -202,8 +205,7 @@ fun LibraryScreen(navController: NavController) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .background(com.music.aalap.ui.theme.SurfaceHigh)
+                        .glass(CircleShape)
                         .clickable { showAccount = true },
                     contentAlignment = Alignment.Center
                 ) {
@@ -221,8 +223,7 @@ fun LibraryScreen(navController: NavController) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp, 8.dp, 16.dp, 0.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(com.music.aalap.ui.theme.SurfaceHigh)
+                        .glass(RoundedCornerShape(14.dp))
                         .padding(horizontal = 12.dp),
                 ) {
                     Icon(Icons.Default.Search, contentDescription = null, tint = com.music.aalap.ui.theme.TextMuted, modifier = Modifier.size(18.dp))
@@ -269,8 +270,8 @@ fun LibraryScreen(navController: NavController) {
                         fontSize = 13.sp,
                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (sel) com.music.aalap.ui.theme.Saffron else com.music.aalap.ui.theme.SurfaceHigh)
+                            .glass(RoundedCornerShape(50))
+                            .background(if (sel) com.music.aalap.ui.theme.Saffron else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { filter = f }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
@@ -286,7 +287,7 @@ fun LibraryScreen(navController: NavController) {
                     if (entries is Response.Error) Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp, 16.dp, 8.dp)
-                            .clip(RoundedCornerShape(14.dp)).background(com.music.aalap.ui.theme.SurfaceHigh).padding(horizontal = 14.dp, vertical = 10.dp),
+                            .glass(RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Text("Couldn't reach Spotify. Showing what's on your phone.", color = com.music.aalap.ui.theme.TextMuted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         Text("Try again", color = com.music.aalap.ui.theme.Saffron, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -361,8 +362,8 @@ private fun RoundIconButton(active: Boolean = false, onClick: () -> Unit, conten
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(if (active) com.music.aalap.ui.theme.Saffron else com.music.aalap.ui.theme.SurfaceHigh)
+            .glass(CircleShape)
+            .background(if (active) com.music.aalap.ui.theme.Saffron else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick),
     ) { content() }
 }
@@ -504,7 +505,7 @@ private fun LibraryContent(
     LazyVerticalGrid(
         columns = GridCells.Fixed(if (grid) 3 else 1),
         contentPadding = PaddingValues(bottom = com.music.aalap.ui.components.BottomClearance),
-        modifier = Modifier.fillMaxSize().background(com.music.aalap.ui.theme.AppBackground),
+        modifier = Modifier.fillMaxSize(),
     ) {
         val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> GridItemSpan) = { GridItemSpan(maxLineSpan) }
         if (com.music.aalap.data.preferences.OfflineState.isOffline) {
@@ -721,8 +722,8 @@ private fun <T> PagedGrid(items: List<T>, perRow: Int = 4, rows: Int = 4, cell: 
                 repeat(pages.size) { i ->
                     Box(
                         Modifier.padding(horizontal = 3.dp).size(width = if (i == pager.currentPage) 16.dp else 6.dp, height = 6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (i == pager.currentPage) com.music.aalap.ui.theme.Saffron else com.music.aalap.ui.theme.SurfaceHigh),
+                            .glass(RoundedCornerShape(50))
+                            .background(if (i == pager.currentPage) com.music.aalap.ui.theme.Saffron else androidx.compose.ui.graphics.Color.Transparent),
                     )
                 }
             }
@@ -884,11 +885,11 @@ private fun LibrarySkeleton(padding: PaddingValues) {
                     .fillMaxWidth()
                     .padding(20.dp, 6.dp)
             ) {
-                Box(modifier = Modifier.size(55.dp).clip(RoundedCornerShape(4.dp)).background(com.music.aalap.ui.theme.Surface))
+                Box(modifier = Modifier.size(55.dp).glass(RoundedCornerShape(4.dp)))
                 Column(modifier = Modifier.padding(start = 12.dp)) {
-                    Box(modifier = Modifier.height(14.dp).width(160.dp).clip(RoundedCornerShape(3.dp)).background(com.music.aalap.ui.theme.Surface))
+                    Box(modifier = Modifier.height(14.dp).width(160.dp).glass(RoundedCornerShape(3.dp)))
                     Spacer(modifier = Modifier.height(6.dp))
-                    Box(modifier = Modifier.height(11.dp).width(90.dp).clip(RoundedCornerShape(3.dp)).background(com.music.aalap.ui.theme.Surface))
+                    Box(modifier = Modifier.height(11.dp).width(90.dp).glass(RoundedCornerShape(3.dp)))
                 }
             }
         }
@@ -916,7 +917,7 @@ internal fun AccountSheet(
                 modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp, 16.dp, 16.dp)
             ) {
                 Box(
-                    modifier = Modifier.size(56.dp).clip(CircleShape).background(com.music.aalap.ui.theme.SurfaceHigh),
+                    modifier = Modifier.size(56.dp).glass(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     if (account.imageUrl.isNotBlank()) AccountAvatar(account.imageUrl, 56.dp)
@@ -987,8 +988,7 @@ private fun BlendLibrary(blends: List<com.music.aalap.data.recommendation.BlendS
         }
         item {
             Column(
-                Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(20.dp))
-                    .background(com.music.aalap.ui.theme.SurfaceHigh).clickable { com.music.aalap.ui.components.BlendUi.open() }.padding(18.dp),
+                Modifier.fillMaxWidth().padding(top = 8.dp).glass(RoundedCornerShape(20.dp)).clickable { com.music.aalap.ui.components.BlendUi.open() }.padding(18.dp),
             ) {
                 Text(if (blends.isEmpty()) "Make your first Blend" else "New Blend", color = com.music.aalap.ui.theme.TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text("Swap taste codes with a friend: the same 30 songs on both phones, fresh every day, and a score you raise by listening.",
