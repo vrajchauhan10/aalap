@@ -4,6 +4,19 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.13.0 — 31 Dec 2026 (build 119)
+- **Liquid Glass, closer to the iPhone.** Every glass card, chip, button, the tab bar and the mini
+  player now catch the light along their edges (bright at the top-left, softer at the bottom-right)
+  with a thicker, curved-glass rim. The tab bar and mini player are clearer: what scrolls under them
+  stays easy to make out, just softened.
+- **The chosen tab is a glass bubble** tinted saffron, with a saffron icon and label (it was a
+  solid orange pill).
+- **See-through cards.** Cards and buttons let the page's warm glow show through instead of
+  looking like flat dark panels.
+- **A soft top edge.** Scrolling Home, Library or the player, the content melts away under the
+  clock bar instead of being cut in a hard line.
+- Android only: the iPhone already has the system's own Liquid Glass and soft edges.
+
 ## 9.12.0 — 30 Dec 2026 (build 118)
 - **Share to your story, as on Spotify.** Share on any song now opens a preview of a Spotify-style
   poster (one card: the cover, the song and artist on a panel in the cover's colour, Aalap's mark,
