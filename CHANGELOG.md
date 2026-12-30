@@ -11,8 +11,8 @@ always see it as an update. Newest first.
   short video of the song's moving cover when it has one. The sheet now opens over the player
   (it used to open behind it). Send it to Snapchat, Instagram or WhatsApp in one tap, save it, or pick
   any app. Only the picture or video is sent, no link.
-- iOS: Share is its own round button on the player, just under the three dots (it was inside
-  their menu), like Android's Share button on the player.
+- iOS: Share is its own button on the player, in the bottom row with lyrics, the three dots and
+  the queue (it was inside the top menu), like Android's Share button on the player.
 - iOS: the same picture and video, through the iPhone's share sheet (Snapchat, Instagram and
   WhatsApp are there), or saved to Photos.
 - **The player grows out of the mini player** and shrinks back into it when you close it. The tab

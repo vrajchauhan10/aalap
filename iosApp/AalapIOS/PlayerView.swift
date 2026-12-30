@@ -174,21 +174,6 @@ struct PlayerView: View {
                 }
                 .padding(.top, 8)
             }
-            // Share (a story picture or video of the song, no link) on its own, just under the
-            // three dots, in line with them: one tap instead of opening the menu.
-            .overlay(alignment: .topTrailing) {
-                if player.current != nil {
-                    Button { shareStory = true } label: {
-                        Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(Theme.text)
-                            .frame(width: 36, height: 36)
-                            .glass(Circle(), interactive: true)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Share")
-                    .padding(.trailing, 10).padding(.top, 2)
-                }
-            }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button { dismiss() } label: { Image(systemName: "chevron.down") }
@@ -415,6 +400,11 @@ struct PlayerView: View {
                 Text("\(player.speed, specifier: "%.2g")×").font(.caption.bold()).foregroundStyle(Theme.gold)
             }
             Spacer()
+            // Share (a story picture or video of the song, no link) in this row, by the three dots:
+            // one tap instead of opening the menu, as Android's Share button on the player.
+            Button { shareStory = true } label: { Image(systemName: "square.and.arrow.up") }
+                .accessibilityLabel("Share")
+            Spacer().frame(width: 18)
             Button { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { showExtras.toggle() } } label: {
                 Image(systemName: showExtras ? "chevron.down.circle.fill" : "ellipsis.circle").foregroundStyle(showExtras ? Theme.accent : .primary)
             }
