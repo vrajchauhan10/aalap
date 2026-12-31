@@ -4,7 +4,7 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
-## 9.14.0 — unreleased (build 120)
+## 9.14.0 — 31 Dec 2026 (build 120)
 - **Fast after days away.** Opening Aalap after a few idle days could take minutes before Home's
   Quick picks appeared or a song started. Home now shows your last Quick picks, Aaj ka Aalap and
   mixes at once and swaps in fresh ones when they're ready; each source gets a time limit, so a
