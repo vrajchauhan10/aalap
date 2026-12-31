@@ -67,3 +67,14 @@ downloads that only live on the phone.
 - Fresh install: the debug variant (`com.music.aalap.debug`, installs beside the real app)
   from scratch: notification permission prompt (denied), name/email, "Connect your music"
   without any sign-in, Home, YouTube Music search, playback; then removed.
+
+## Keeping Aalap opening on the developer's own iPhone
+A build installed from Xcode with the free Apple account is signed with a 7-day permit; after it
+runs out iOS won't open the app (no crash report). `scripts/ios-phone-renew.sh --install-job` sets
+up a launchd job (hourly, `~/.aalap-phone`) that rebuilds the same commit with a fresh permit
+when under 2 days are left and installs it over the old one (data stays) once the phone is
+reachable by cable or the same Wi-Fi; a Mac notification says when it's done or waiting.
+After installing a new version on the phone, run `scripts/ios-phone-renew.sh --ref <pushed commit or tag>`
+so the job keeps renewing that one. `--remove-job` turns it off. If a renewed app still won't
+open, the phone may ask once for Settings → General → VPN & Device Management → Verify App.
+SideStore installs don't need this.
