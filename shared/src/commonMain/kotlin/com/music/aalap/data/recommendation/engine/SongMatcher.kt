@@ -79,7 +79,10 @@ object SongMatcher {
 
     /** Key used as the canonical id when there is no ISRC. */
     fun canonicalKey(c: Candidate): String =
-        "key:${titleKey(c.title, c.artists)}|${artistKeys(c.artists).firstOrNull().orEmpty()}"
+        "key:${titleKey(c.title, c.artists)}|${artistKeys(c.artists).firstOrNull().orEmpty()}" +
+            // Versions get keys of their own (the title key drops "Dance Mix"), so they never share
+            // the original's entry. Originals keep the key they always had.
+            EngineGenres.versionWords(c.title).sorted().joinToString("") { "|v:$it" }
 
     /** Token overlap of two title keys, 0..1 (shared tokens ÷ the longer title). */
     fun titleSimilarity(a: String, b: String): Double {
@@ -100,6 +103,8 @@ object SongMatcher {
         if (a.spotifyId.isNotBlank() && a.spotifyId == b.spotifyId) return true
         if (a.ytId.isNotBlank() && a.ytId == b.ytId) return true
         if (a.saavnId.isNotBlank() && a.saavnId == b.saavnId) return true
+        // A remix, lofi, dance mix… is another recording, even with the same artist and length.
+        if (EngineGenres.versionWords(a.title) != EngineGenres.versionWords(b.title)) return false
         val ta = titleKey(a.title, a.artists)
         val tb = titleKey(b.title, b.artists)
         if (ta.isBlank() || tb.isBlank()) return false

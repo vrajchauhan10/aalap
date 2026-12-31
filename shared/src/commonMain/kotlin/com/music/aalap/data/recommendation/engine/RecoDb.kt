@@ -230,7 +230,9 @@ class RecoDb(private val sql: SqlDb) {
         } else {
             val id = if (c.isrc.isNotBlank()) "isrc:${c.isrc.uppercase()}" else SongMatcher.canonicalKey(c)
             val existing = song(id)
-            val info = if (existing != null) merge(existing.info, c) else c
+            // An entry under this key that is another version (saved before versions had keys of
+            // their own) is put right: the key without a version is the original's.
+            val info = if (existing != null && sameVersion(existing.info, c)) merge(existing.info, c) else c
             write(id, info)
             Song(id, info)
         }
@@ -249,11 +251,16 @@ class RecoDb(private val sql: SqlDb) {
     /** Resolves many at once in one transaction. */
     fun resolveAll(list: List<Candidate>): List<Song> = sql.transaction { list.map { resolve(it) } }
 
+    private fun sameVersion(a: Candidate, b: Candidate) =
+        EngineGenres.versionWords(a.title) == EngineGenres.versionWords(b.title)
+
     private fun findExisting(c: Candidate): Song? {
-        if (c.isrc.isNotBlank()) query("SELECT * FROM songs WHERE isrc = ? LIMIT 1", c.isrc.uppercase()).firstOrNull()?.let { return it }
-        if (c.spotifyId.isNotBlank()) query("SELECT * FROM songs WHERE spotify_id = ? LIMIT 1", c.spotifyId).firstOrNull()?.let { return it }
-        if (c.ytId.isNotBlank()) query("SELECT * FROM songs WHERE yt_id = ? LIMIT 1", c.ytId).firstOrNull()?.let { return it }
-        if (c.saavnId.isNotBlank()) query("SELECT * FROM songs WHERE saavn_id = ? LIMIT 1", c.saavnId).firstOrNull()?.let { return it }
+        // An id match must also be the same version: entries saved before versions were told apart
+        // can hold the original's ids under a remix's title (and the remix played instead).
+        if (c.isrc.isNotBlank()) query("SELECT * FROM songs WHERE isrc = ? LIMIT 5", c.isrc.uppercase()).firstOrNull { sameVersion(it.info, c) }?.let { return it }
+        if (c.spotifyId.isNotBlank()) query("SELECT * FROM songs WHERE spotify_id = ? LIMIT 5", c.spotifyId).firstOrNull { sameVersion(it.info, c) }?.let { return it }
+        if (c.ytId.isNotBlank()) query("SELECT * FROM songs WHERE yt_id = ? LIMIT 5", c.ytId).firstOrNull { sameVersion(it.info, c) }?.let { return it }
+        if (c.saavnId.isNotBlank()) query("SELECT * FROM songs WHERE saavn_id = ? LIMIT 5", c.saavnId).firstOrNull { sameVersion(it.info, c) }?.let { return it }
         val titleKey = SongMatcher.titleKey(c.title, c.artists)
         if (titleKey.isBlank()) return null
         // Exact title first (any artist spelling), then same main artist with a close title.

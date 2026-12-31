@@ -22,8 +22,18 @@ object EngineGenres {
      */
     fun isVersion(title: String): Boolean = VERSION.containsMatchIn(title)
 
+    /**
+     * Which kind of version [title] is ("remix", "dance mix", "lofi"…), empty for the original. Two
+     * listings are only the same song when these match: "Kesariya - Dance Mix" has the same artist
+     * and length as Kesariya, was taken for it, and asking for Kesariya played the Dance Mix (which
+     * no source had, so another song played instead).
+     */
+    fun versionWords(title: String): Set<String> =
+        VERSION.findAll(title).map { it.value.lowercase().replace(Regex("[^a-z0-9]"), "").replace("lofi", "lofi") }.toSet()
+
     private val VERSION = Regex(
         "(?i)\\b(lo-?fi|slowed|reverb|remix|mashup|mash-up|unplugged|sped ?up|8d|karaoke|instrumental|cover|reprise|" +
-            "jhankar|bass ?boosted|nightcore|acoustic version|female version|male version|rewind|unwind|chill mix|lofi mix)\\b",
+            "jhankar|bass ?boosted|nightcore|acoustic version|female version|male version|rewind|unwind|chill mix|lofi mix|" +
+            "dance mix|club mix|dj mix|extended mix|party mix)\\b",
     )
 }

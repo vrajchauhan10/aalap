@@ -88,6 +88,13 @@ performance implications · known limitations.
   (5) iOS had no mid-song recovery: `AVPlayerItemPlaybackStalled` (8 s still silent) and
   `FailedToPlayToEndTime` get a fresh link resuming at the same second (3 tries, must progress 5 s);
   the start-up retry also resumes where it broke.
+  (7) Wrong song (vivo, "Kesariya Arijit Singh" via aalap://play): `SongMatcher.sameSong` said
+  "Kesariya - Dance Mix" == "Kesariya (From Brahmastra)" (title key drops the suffix, same first
+  artist, same 268 s), so `RecoDb.resolve` merged them and returned the Dance Mix row (unplayable:
+  "isn't available", next song). Now `EngineGenres.versionWords` must match in `sameSong` and for id
+  hits in `findExisting`; `canonicalKey` appends `|v:<word>` for versions (originals' keys unchanged);
+  a row under an original's key holding another version is overwritten. Tests: `VersionMatchTest`.
+  After: 4/4 requests played the song asked for, 1.9–2.9 s to sound.
   (6) Measured on the iPhone 11 with the silent `-checkPlayback` run: every YouTube link failed in
   AVPlayer (-12935). A Mac probe showed googlevideo serving the first 64 KB and then HTTP 403 for any
   later range on ~40% of VISIONOS links (8 tries, 3 refused; fresh visitor each time; IOS client the

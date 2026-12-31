@@ -14,6 +14,11 @@ always see it as an update. Newest first.
   a song. Its database writes are split into small steps, so nothing else waits behind them.
 - **No stale song links.** A song's saved link is used for two hours at most, so the first song
   after a long break doesn't fail and pause first.
+- **The song you asked for, not a remix.** A remix or dance mix with the same artist and length
+  was taken for the original: asking for "Kesariya" picked "Kesariya - Dance Mix", which no source
+  had, so a different song played. Versions are now kept apart, and mixed-up entries are put right
+  the next time the song comes up.
+- iOS: the same fix (shared code).
 - iOS: the song you tap no longer waits behind picking the next 20 songs (it shared one lane with
   them: up to minutes). A song that gets stuck mid-way now takes a fresh link and carries on from
   the same second, as on Android. Every music source has a time limit.
