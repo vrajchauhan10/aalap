@@ -134,6 +134,17 @@ enum StoryShare {
     @MainActor static var snapchatInstalled: Bool {
         snapKitLive && (URL(string: snapPreview).map { UIApplication.shared.canOpenURL($0) } ?? false)
     }
+    /// Snapchat is on the phone at all (its plain link opens its camera).
+    @MainActor static var snapchatApp: Bool {
+        URL(string: "snapchat://").map { UIApplication.shared.canOpenURL($0) } ?? false
+    }
+    /// Until Snap approves Aalap, the iPhone's share sheet only hands Snapchat a picture to send in
+    /// a chat (Android's Snapchat opens it as a snap). The closest to a snap for everyone: save the
+    /// picture or video to Photos, then open Snapchat's camera, where it's one tap away in the
+    /// photos strip and opens in the snap editor, ready for My Story.
+    @MainActor static func openSnapchatCamera() {
+        if let u = URL(string: "snapchat://") { UIApplication.shared.open(u) }
+    }
 
     /// Opens Snapchat's snap editor with the picture or video filling the snap, ready to send to a
     /// friend or a story (Snap's Creative Kit "share to preview", done as Snap's own sample does,
@@ -346,7 +357,7 @@ struct StoryShareSheet: View {
             }
             .frame(height: 34).padding(.top, 8)
             HStack(spacing: 10) {
-                if StoryShare.snapchatInstalled {
+                if StoryShare.snapchatInstalled || StoryShare.snapchatApp {
                     Button { go(.snapchat) } label: {
                         Text("Snapchat").font(.headline).foregroundStyle(.black)
                             .frame(maxWidth: .infinity).padding(.vertical, 14)
@@ -366,6 +377,8 @@ struct StoryShareSheet: View {
             .padding(.horizontal, 24).padding(.top, 12)
             Text(note ?? (StoryShare.snapchatInstalled
                 ? "Snapchat opens it as a snap to send to a friend. Instagram and WhatsApp are in Share. Only the \(showVideo ? "video" : "picture") is sent, no link."
+                : StoryShare.snapchatApp
+                ? "Snapchat saves it to Photos and opens the camera: pick it from your photos, then send it to your Story. Instagram and WhatsApp are in Share."
                 : "Tap Share, then Snapchat, Instagram or WhatsApp. Only the \(showVideo ? "video" : "picture") is sent, no link."))
                 .font(.caption).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 .padding(.horizontal, 28).padding(.top, 10).padding(.bottom, 16)
@@ -463,7 +476,16 @@ struct StoryShareSheet: View {
             busy = false
             switch target {
             case .snapchat:
-                if !StoryShare.toSnapchat(file, video: file.pathExtension == "mp4") { StoryShare.present(file) }
+                if StoryShare.snapchatInstalled {
+                    if !StoryShare.toSnapchat(file, video: file.pathExtension == "mp4") { StoryShare.present(file) }
+                } else if await StoryShare.save(file, video: file.pathExtension == "mp4") {
+                    note = "Saved. In Snapchat, tap the photos button by the shutter, pick it, then Send To → My Story."
+                    // A moment to read where to find it before Snapchat takes over the screen.
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    StoryShare.openSnapchatCamera()
+                } else {
+                    note = "Couldn't save it. Allow Aalap to add to Photos in Settings, or use Share."
+                }
             case .share:
                 StoryShare.present(file)
             case .save:

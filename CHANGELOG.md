@@ -16,6 +16,10 @@ always see it as an update. Newest first.
 - **A soft top edge.** Scrolling Home, Library or the player, the content melts away under the
   clock bar instead of being cut in a hard line.
 - Android only: the iPhone already has the system's own Liquid Glass and soft edges.
+- iOS: a yellow **Snapchat** button in "Share to your story". It saves the poster (or video) to
+  Photos and opens Snapchat's camera; pick it from your photos there and it opens as a snap, ready
+  for your Story. (Snapchat in the iPhone's Share sheet only sends it in a chat.) Share now sits in
+  the player's bottom row, by the three dots and the queue.
 
 ## 9.12.0 — 30 Dec 2026 (build 118)
 - **Share to your story, as on Spotify.** Share on any song now opens a preview of a Spotify-style

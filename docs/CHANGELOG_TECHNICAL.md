@@ -69,6 +69,11 @@ performance implications · known limitations.
 - iPhone mini player: horizontal `DragGesture` (72 pt; left = `next()`, right = new `previousSong()`
   without Back's restart; up = open), slide-out/slide-in as Android's `MiniPlayer`. Checked muted
   (`-muted` launch argument) on the simulator with XCUITest.
+- iOS Snapchat as a snap without Creative Kit (9.13.0): the iPhone share sheet's Snapchat extension only
+  sends to chats, unlike Android's ACTION_SEND which opens the snap editor. While `snapKitLive` is false,
+  a Snapchat button (shown when `snapchat://` opens) saves the file to Photos and opens `snapchat://`
+  (the camera) after 1.5 s; the user picks it from the photos strip. Creative Kit stays the route once
+  Snap approves Aalap.
 - Android Liquid Glass look (after 9.12.0), closer to iOS 26: `glass()` now draws (drawWithCache, built once
   per size) a specular edge (linear top-left → bottom-right: bright, faint, faint, medium) 1.2 dp inside the
   shape plus a 5 dp "lens" band; blur clearer (Haze 26 → 20 dp, tint ~8%, noise 0.04), fill over the blur
