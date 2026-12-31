@@ -88,6 +88,13 @@ performance implications · known limitations.
   (5) iOS had no mid-song recovery: `AVPlayerItemPlaybackStalled` (8 s still silent) and
   `FailedToPlayToEndTime` get a fresh link resuming at the same second (3 tries, must progress 5 s);
   the start-up retry also resumes where it broke.
+  (6) Measured on the iPhone 11 with the silent `-checkPlayback` run: every YouTube link failed in
+  AVPlayer (-12935). A Mac probe showed googlevideo serving the first 64 KB and then HTTP 403 for any
+  later range on ~40% of VISIONOS links (8 tries, 3 refused; fresh visitor each time; IOS client the
+  same, ANDROID_VR login-required, TVHTML5 unplayable). `YouTubeStream.audioUrl` now reads 2 bytes from
+  the middle (3 s cap) and fetches a fresh link on a refusal, up to 3 tries, like Android's
+  `YTPlayerUtils` check. After: 4/4 YouTube links ready in 1.7–4.0 s and sounding; taps 0.1–7.8 s,
+  always the song tapped.
 - iOS Snapchat as a snap without Creative Kit (9.13.0): the iPhone share sheet's Snapchat extension only
   sends to chats, unlike Android's ACTION_SEND which opens the snap editor. While `snapKitLive` is false,
   a Snapchat button (shown when `snapchat://` opens) saves the file to Photos and opens `snapchat://`

@@ -1,6 +1,8 @@
 package com.music.aalap.core
 
 import io.ktor.client.HttpClient
+import kotlin.coroutines.cancellation.CancellationException
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -23,7 +25,7 @@ import platform.CoreCrypto.CC_SHA1
 import platform.CoreCrypto.CC_SHA1_DIGEST_LENGTH
 
 /** A YouTube audio link the player can open (the User-Agent must be [YouTubeStream.USER_AGENT]). */
-data class YouTubeAudio(val url: String, val itag: Int, val bitrate: Int, val durationMs: Long)
+data class YouTubeAudio(val url: String, val itag: Int, val bitrate: Int, val durationMs: Long, val sizeBytes: Long = 0)
 
 /** One YouTube Music search hit. */
 data class YouTubeHit(val videoId: String, val title: String, val artists: String, val seconds: Int, val subtitle: String = "")
@@ -113,7 +115,31 @@ object YouTubeStream {
     fun knownVideo(query: String): String? = known { knownVideos[query] }
 
     /** The best m4a audio link for [videoId], or null. */
-    suspend fun audioUrl(videoId: String): YouTubeAudio? = try {
+    /**
+     * A link that plays the whole song. YouTube hands out some links (about 2 in 5, measured on
+     * 31 Dec 2026, at random) that give only the song's first 64 KB and refuse the rest (HTTP 403):
+     * the iPhone's player then failed every time ("unknown error", the song skipped or stuck).
+     * So each link is checked with a 2-byte read from the middle first, and a refused one is swapped
+     * for a fresh one (new visitor session), up to three tries. Android checks its links the same way.
+     */
+    suspend fun audioUrl(videoId: String): YouTubeAudio? {
+        repeat(3) { attempt ->
+            val a = audioUrlOnce(videoId) ?: return null
+            if (playsThrough(a)) return a
+            lastError = "YouTube refused the full song (try ${attempt + 1})"
+            visitorData = null
+        }
+        return null
+    }
+
+    private suspend fun playsThrough(a: YouTubeAudio): Boolean = try {
+        val from = if (a.sizeBytes > 200_000) a.sizeBytes / 2 else 70_000
+        kotlinx.coroutines.withTimeoutOrNull(3_000) {
+            http.get(a.url) { header("Range", "bytes=$from-${from + 1}"); header("User-Agent", USER_AGENT) }.status.value
+        }.let { it == null || it in 200..299 } // no answer in time: let the player try
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { true }
+
+    private suspend fun audioUrlOnce(videoId: String): YouTubeAudio? = try {
         val vd = visitor()
         val body = """{"context":{"client":{$VISIONOS,"userAgent":"$USER_AGENT","visitorData":"$vd"}},"videoId":"$videoId","playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS"}},"contentCheckOk":true,"racyCheckOk":true}"""
         val text = http.post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false") {
@@ -220,6 +246,7 @@ object YouTubeStream {
                     url = it["url"]!!.jsonPrimitive.content, itag = it["itag"]!!.jsonPrimitive.int,
                     bitrate = it["bitrate"]?.jsonPrimitive?.intOrNull ?: 0,
                     durationMs = it["approxDurationMs"]?.jsonPrimitive?.longOrNull ?: 0L,
+                    sizeBytes = it["contentLength"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0L,
                 )
             }
     }

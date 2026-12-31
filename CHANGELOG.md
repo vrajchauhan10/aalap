@@ -17,6 +17,10 @@ always see it as an update. Newest first.
 - iOS: the song you tap no longer waits behind picking the next 20 songs (it shared one lane with
   them: up to minutes). A song that gets stuck mid-way now takes a fresh link and carries on from
   the same second, as on Android. Every music source has a time limit.
+- iOS: **YouTube songs play again.** YouTube gives out some links (about 2 in 5) that stop after
+  the first few seconds' worth of data, and the iPhone failed on every one of them, so songs not on
+  JioSaavn skipped or got stuck. Each link is now checked first and swapped for a fresh one if
+  needed (Android already did this).
 
 ## 9.13.0 — 31 Dec 2026 (build 119)
 - **Liquid Glass, closer to the iPhone.** Every glass card, chip, button, the tab bar and the mini
