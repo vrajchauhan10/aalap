@@ -36,7 +36,10 @@ SIZE=$(stat -f%z "$IPA")
 shasum -a 256 "$IPA" > "$IPA.sha256"
 
 # Release notes: this version's section of CHANGELOG.md.
-NOTES=$(awk -v v="## $VERSION " 'index($0,v)==1{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md | sed 's/^- //' | tr '\n' ' ' | sed 's/"/\\"/g' | cut -c1-900)
+# Cut to 900 letters, then escaped for JSON (cutting after escaping could split a \" or a letter
+# like "—" in half and break the file, as 9.14.0's notes did).
+NOTES=$(awk -v v="## $VERSION " 'index($0,v)==1{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md | sed 's/^- //' | tr '\n' ' ' |
+  python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()[:900])[1:-1])')
 DATE=$(date +%Y-%m-%d)
 cat > dist/sidestore.json <<JSON
 {
