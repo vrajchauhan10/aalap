@@ -1,5 +1,14 @@
 # Performance baseline
 
+## Update 2026-12-31: slow after idle days (9.14.0, from code reading; measure on a phone)
+- Reported: after 2–3 idle days, Quick picks took 5–7 min and a searched song 2–3 min to start;
+  iPhone songs stuck mid-way. Causes and fixes in CHANGELOG_TECHNICAL (9.14.0): one database lock
+  for reads and writes + a learning round due at launch; iOS stream lookups in the same single lane
+  as picking the next songs; no time limits on Quick picks' sources; link caches with no age; no
+  mid-song stall recovery on iOS.
+- To check on a phone: `adb logcat -s AalapDb AalapSource` after a cold start (any database wait or
+  hold over 1 s is logged in release builds), and time Quick picks / first song.
+
 ## Update 2026-12-15: larger training (unreleased, not yet measured)
 - Growth rounds: on Wi-Fi only, every 6 h until 60,000 songs, your languages only: up to ~290 playlist
   reads per language per round, one at a time with pauses. Database ~10 MB → ~50 MB at the target.

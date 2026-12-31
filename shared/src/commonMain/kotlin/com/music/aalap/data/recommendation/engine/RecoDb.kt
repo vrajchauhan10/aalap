@@ -455,10 +455,15 @@ class RecoDb(private val sql: SqlDb) {
 
     /** Replaces the whole model with [vectors]. */
     fun putVecs(vectors: Map<String, FloatArray>) {
-        sql.transaction {
-            sql.exec("DELETE FROM song_vec")
-            vectors.forEach { (id, v) -> sql.exec("INSERT INTO song_vec(id, v) VALUES(?, ?)", id, floatsToBytes(v)) }
+        // A few hundred rows per step, so the database is free in between. As one step it was held
+        // for the whole model (tens of thousands of rows, seconds on a phone), and Home, the next
+        // songs and song lookups all waited. Between steps the table mixes old and new words, which
+        // nothing sees: the model in memory is only replaced once this is done.
+        vectors.entries.chunked(400).forEach { part ->
+            sql.transaction { part.forEach { (id, v) -> sql.exec("INSERT OR REPLACE INTO song_vec(id, v) VALUES(?, ?)", id, floatsToBytes(v)) } }
         }
+        val gone = sql.query("SELECT id FROM song_vec").map { it.str(0) }.filter { it !in vectors }
+        gone.chunked(400).forEach { part -> sql.transaction { part.forEach { sql.exec("DELETE FROM song_vec WHERE id = ?", it) } } }
     }
 
     fun vecs(): Map<String, FloatArray> {

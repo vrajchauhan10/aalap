@@ -53,6 +53,32 @@ object Trainer {
 
     private fun prefs(c: Context) = c.getSharedPreferences("reco_trainer", Context.MODE_PRIVATE)
 
+    // When rounds run. They started 30 s after the app opened, right when Home was being made and
+    // you were picking a song; after a few days away one was always due, and its playlist reads and
+    // database writes held both up (Quick picks took minutes, songs too). Now: when you leave the
+    // app (music keeps it running), or once it's been open a few minutes; a round already going
+    // pauses for the first minutes after you come back.
+    @Volatile private var openedAt = 0L
+    private const val QUIET_AFTER_OPEN_MS = 3 * 60_000L
+    private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private var pending: Runnable? = null
+
+    private fun later(ms: Long, run: () -> Unit) {
+        pending?.let(main::removeCallbacks)
+        pending = Runnable { runCatching(run) }.also { main.postDelayed(it, ms) }
+    }
+
+    fun appOpened(context: Context) {
+        openedAt = android.os.SystemClock.elapsedRealtime()
+        later(QUIET_AFTER_OPEN_MS) { maybeRun(context) }
+    }
+
+    fun appLeft(context: Context) = later(20_000) { maybeRun(context) }
+
+    /** On screen and only just opened: wait. */
+    private fun busyMoment() = com.music.aalap.ui.theme.ScreenState.onScreen &&
+        android.os.SystemClock.elapsedRealtime() - openedAt < QUIET_AFTER_OPEN_MS
+
     /** Starts a round when one is due (a week since the last, or your languages changed) and on Wi-Fi. */
     fun maybeRun(context: Context, force: Boolean = false) {
         val c = context.applicationContext
@@ -104,6 +130,8 @@ object Trainer {
                 val db = RecoDb.get(c)
                 for ((i, pair) in all.withIndex()) {
                     if (i < done) continue
+                    // You came back to the app: Home and your songs first.
+                    if (!force) while (busyMoment()) delay(15_000)
                     // Weekly refreshes stop when Wi-Fi goes; a first round or a new language carries on
                     // (it used to stop here at once on mobile data, so a new language was never learned).
                     if (!force && !firstRound && !newLanguage && !com.music.aalap.data.preferences.OfflineState.unmetered) break

@@ -45,9 +45,13 @@ object YouTubeStream {
 
     /** Kept for the token experiments (docs/IOS_PORT.md); the Vision Pro player doesn't need one. */
     var minter: PoTokenMinter? = null
-    private val http by lazy { HttpClient() }
+    // A time limit on every call: without one a stuck connection waited up to iOS's own 60 s
+    // (and longer on a bad network), with the song showing "loading" all that time.
+    private val http by lazy {
+        HttpClient { install(io.ktor.client.plugins.HttpTimeout) { connectTimeoutMillis = 6_000; requestTimeoutMillis = 12_000 } }
+    }
     private val json = Json { ignoreUnknownKeys = true }
-    private var visitorData: String? = null
+    @kotlin.concurrent.Volatile private var visitorData: String? = null
     const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
     private const val WEB_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36"
     private const val WEB_REMIX = """"clientName":"WEB_REMIX","clientVersion":"1.20260707.12.00","hl":"en","gl":"US""""
@@ -95,12 +99,18 @@ object YouTubeStream {
      * Keyed by the song's play link; bounded so it can't grow forever.
      */
     private val knownVideos = LinkedHashMap<String, String>()
+    // Finding a song's audio and picking the next songs now run side by side (the song you tap no
+    // longer waits behind the picking), and both use this list: one at a time here.
+    private val knownLock = platform.Foundation.NSLock()
+    private inline fun <T> known(block: () -> T): T { knownLock.lock(); try { return block() } finally { knownLock.unlock() } }
     fun rememberVideo(query: String, videoId: String) {
         if (query.isBlank() || videoId.isBlank()) return
-        knownVideos.remove(query); knownVideos[query] = videoId
-        while (knownVideos.size > 500) knownVideos.remove(knownVideos.keys.first())
+        known {
+            knownVideos.remove(query); knownVideos[query] = videoId
+            while (knownVideos.size > 500) knownVideos.remove(knownVideos.keys.first())
+        }
     }
-    fun knownVideo(query: String): String? = knownVideos[query]
+    fun knownVideo(query: String): String? = known { knownVideos[query] }
 
     /** The best m4a audio link for [videoId], or null. */
     suspend fun audioUrl(videoId: String): YouTubeAudio? = try {

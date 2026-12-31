@@ -4,6 +4,20 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## 9.14.0 — unreleased (build 120)
+- **Fast after days away.** Opening Aalap after a few idle days could take minutes before Home's
+  Quick picks appeared or a song started. Home now shows your last Quick picks, Aaj ka Aalap and
+  mixes at once and swaps in fresh ones when they're ready; each source gets a time limit, so a
+  slow one can't hold the rest up.
+- **Learning waits its turn.** The weekly learning from playlists (and the music model) now runs
+  when you leave the app, or a few minutes after opening it, instead of right when you're picking
+  a song. Its database writes are split into small steps, so nothing else waits behind them.
+- **No stale song links.** A song's saved link is used for two hours at most, so the first song
+  after a long break doesn't fail and pause first.
+- iOS: the song you tap no longer waits behind picking the next 20 songs (it shared one lane with
+  them: up to minutes). A song that gets stuck mid-way now takes a fresh link and carries on from
+  the same second, as on Android. Every music source has a time limit.
+
 ## 9.13.0 — 31 Dec 2026 (build 119)
 - **Liquid Glass, closer to the iPhone.** Every glass card, chip, button, the tab bar and the mini
   player now catch the light along their edges (bright at the top-left, softer at the bottom-right)

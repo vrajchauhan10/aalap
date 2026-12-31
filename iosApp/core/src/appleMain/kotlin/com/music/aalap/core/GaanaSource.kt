@@ -27,7 +27,10 @@ object GaanaSource {
     private const val API = "https://gaana.com/apiv2"
     private const val KEY = "gy1t#b@jl(b\$wtme"
     private const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
-    private val http by lazy { HttpClient() }
+    // A time limit, as JioSaavn's: Gaana is the last source, and a hung call held the song up.
+    private val http by lazy {
+        HttpClient { install(io.ktor.client.plugins.HttpTimeout) { connectTimeoutMillis = 5_000; requestTimeoutMillis = 10_000 } }
+    }
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Letters and digits only, brackets removed: "Paro (Unplugged)" → "paro". */

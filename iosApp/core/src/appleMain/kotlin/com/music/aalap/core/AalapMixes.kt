@@ -34,8 +34,33 @@ object AalapMixes {
                 if (l.size >= 8) out += mix("artist:$name", "More like $name", "Songs in the same world", l)
             }
             out
-        }
+        }.also { if (it.isNotEmpty()) save(it) }
     }
+
+    // The last mixes made, kept between openings: Home shows them at once and swaps in new ones
+    // when they're ready (they were only in memory, so every fresh start showed none for minutes).
+    private val store get() = com.music.aalap.Kv.named("aalap_mixes")
+
+    fun saved(): List<AalapMix> = runCatching {
+        (kotlinx.serialization.json.Json.parseToJsonElement(store.getString("mixes") ?: "[]") as kotlinx.serialization.json.JsonArray).map { e ->
+            val o = e as kotlinx.serialization.json.JsonObject
+            fun s(k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+            AalapMix(s("id"), s("title"), s("subtitle"),
+                (o["covers"] as kotlinx.serialization.json.JsonArray).map { (it as kotlinx.serialization.json.JsonPrimitive).content },
+                (o["tracks"] as kotlinx.serialization.json.JsonArray).mapNotNull { AalapLibrary.track(it as kotlinx.serialization.json.JsonObject) })
+        }
+    }.getOrDefault(emptyList())
+
+    private fun save(list: List<AalapMix>) = store.putString("mixes", kotlinx.serialization.json.buildJsonArray {
+        list.forEach { x ->
+            add(kotlinx.serialization.json.buildJsonObject {
+                put("id", kotlinx.serialization.json.JsonPrimitive(x.id)); put("title", kotlinx.serialization.json.JsonPrimitive(x.title))
+                put("subtitle", kotlinx.serialization.json.JsonPrimitive(x.subtitle))
+                put("covers", kotlinx.serialization.json.JsonArray(x.covers.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                put("tracks", kotlinx.serialization.json.JsonArray(x.tracks.map { AalapLibrary.songJson(it) }))
+            })
+        }
+    }.toString())
 
     private fun mix(id: String, title: String, subtitle: String, tracks: List<AalapTrack>) =
         AalapMix(id, title, subtitle, tracks.map { it.imageUrl }.filter { it.isNotBlank() }.distinct().take(4), tracks)

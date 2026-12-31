@@ -131,13 +131,25 @@ object HomeMixes {
 
         // ── 60%: new to you ──
         val db = RecoDb.get(c)
-        val fromYouTube = if (com.music.aalap.data.preferences.isYoutubeLoggedIn(c))
-            runCatching { com.metrolist.innertube.YouTube.homeSongs().getOrNull().orEmpty() }.getOrDefault(emptyList())
-                .map { Candidate(title = it.title, artists = it.artists, durationSec = it.durationSec, album = it.album, cover = it.thumbnail, ytId = it.videoId) }
-                .let { db.resolveAll(it) }.map(SongBridge::toSongsModel)
-        else emptyList()
-        val finds = runCatching { QueueEngine.freshPicks(c, salt = stamp.hashCode().toLong(), limit = 25) }.getOrDefault(emptyList())
-        val trending = trendingSongs(c)
+        // The three sources are asked together, each with a time limit: one that hangs (a slow
+        // network, Spotify busy) leaves its share to the others instead of holding the whole list,
+        // which took minutes after a few days away. A late answer is dropped, not waited for.
+        val ytAsk = sourceScope.async {
+            if (com.music.aalap.data.preferences.isYoutubeLoggedIn(c))
+                runCatching { com.metrolist.innertube.YouTube.homeSongs().getOrNull().orEmpty() }.getOrDefault(emptyList())
+                    .map { Candidate(title = it.title, artists = it.artists, durationSec = it.durationSec, album = it.album, cover = it.thumbnail, ytId = it.videoId) }
+                    .let { db.resolveAll(it) }.map(SongBridge::toSongsModel)
+            else emptyList()
+        }
+        val findsAsk = sourceScope.async { runCatching { QueueEngine.freshPicks(c, salt = stamp.hashCode().toLong(), limit = 25) }.getOrDefault(emptyList()) }
+        val trendingAsk = sourceScope.async { trendingSongs(c) }
+        // One limit for all three, counted from now (they run side by side).
+        val deadline = System.currentTimeMillis() + 12_000
+        suspend fun <T> within(d: kotlinx.coroutines.Deferred<List<T>>) =
+            kotlinx.coroutines.withTimeoutOrNull((deadline - System.currentTimeMillis()).coerceAtLeast(1)) { d.await() }.orEmpty()
+        val trending = within(trendingAsk)
+        val fromYouTube = within(ytAsk)
+        val finds = within(findsAsk)
         fun pool(list: List<SongsModel>) = QueueEngine.rerank(c, list.filter(::fresh), familiar = 0f)
             .let { ranked -> ranked.filter(::notShown) + ranked.filterNot(::notShown) }
             // The best few, in a new order each time.
@@ -168,9 +180,23 @@ object HomeMixes {
         val shownBefore = prefs(c).getString("quick.shownList", "").orEmpty().split(',').filter { it.isNotBlank() }
         val keep = (result.map { "${it.id}" } + shownBefore).take(72)
         prefs(c).edit().putString("quick.shownList", keep.joinToString(",")).putStringSet("quick.shown", keep.toSet()).apply()
-        writeSongs("quick", stamp, result)
+        // Kept as today's only when the new songs came: a list made while the sources were too slow
+        // (mostly your own songs) is shown, and the next opening tries again.
+        if (trending.isNotEmpty() || finds.isNotEmpty()) writeSongs("quick", stamp, result)
         return result
     }
+
+    /** Where Quick picks' sources run, apart from the caller, so a source past its time limit is
+     *  left to finish (or fail) by itself instead of being waited for. */
+    private val sourceScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    /** The last Quick picks made, from any day: shown at once while today's are made. */
+    fun quickPicksKept(c: Context): List<SongsModel> = runCatching {
+        com.music.aalap.data.recommendation.engine.Feedback.keep(c, songsFrom(JSONArray(prefs(c).getString("quick", "[]"))))
+    }.getOrDefault(emptyList())
+
+    /** The last Aaj ka Aalap made, from any day (no network). */
+    fun todayKept(): List<TodaySong> = readToday().orEmpty()
 
     private const val TOP50_INDIA = "37i9dQZEVXbLZ52XmnySJg"
     private const val TOP50_GLOBAL = "37i9dQZEVXbMDoHDwVN2tF"

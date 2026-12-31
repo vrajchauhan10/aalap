@@ -46,7 +46,19 @@ object SongPlayer {
 
     // Cache of resolved stream URLs keyed by the "title artist" query, so replays
     // and prefetched neighbours start instantly instead of re-hitting the network.
-    private val streamCache = CappedMap<String, String>()
+    // Links are forgotten after two hours: YouTube's expire after about six, and with the app kept
+    // in memory for days an old one failed first (a pause, then a fresh lookup) on the next play.
+    private val streamCache = TimedLinks()
+
+    private class TimedLinks {
+        private val links = CappedMap<String, Pair<String, Long>>()
+        private fun now() = android.os.SystemClock.elapsedRealtime()
+        operator fun get(song: String): String? =
+            links[song]?.takeIf { now() - it.second < 2 * 60 * 60_000L }?.first ?: run { links.remove(song); null }
+        operator fun set(song: String, url: String) { links[song] = url to now() }
+        fun remove(song: String) { links.remove(song) }
+        fun containsKey(song: String) = get(song) != null
+    }
     // Which engine each cached stream came from ("YouTube", "Lossless • …") so a
     // cache hit can restore the correct source badge.
     private val sourceCache = CappedMap<String, String>()

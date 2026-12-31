@@ -55,7 +55,7 @@ final class Player: ObservableObject {
     private var restoredId: String?
     private var sleepTask: Task<Void, Never>?
     /// Links already found for coming songs (the next one is looked up while this one plays).
-    private var streamCache: [String: String] = [:]
+    private var streamCache = LinkCache()
     private var queueStartedAt = Date.distantPast
     private var backAt = Date.distantPast
     /// Where each cached link is from ("JioSaavn · 320 kbps"), for the line under the title.
@@ -538,6 +538,8 @@ final class Player: ObservableObject {
 
     private func streamFailed(_ error: Error?, loadID id: Int) {
         guard let track = current else { return }
+        // Broken after it had played a while: the new link carries on from here (it started over).
+        let playedTo = av.currentTime().seconds
         let bad = sourceLabel.components(separatedBy: " · ").first ?? ""
         trace("failed #\(id) \(track.title) from \(bad): \(error?.localizedDescription ?? "no sound after 15 s") \((error as NSError?)?.userInfo.description ?? "")")
         streamCache[track.id] = nil; sourceCache[track.id] = nil; prepared = nil
@@ -559,6 +561,7 @@ final class Player: ObservableObject {
             streamCache[track.id] = s.url; sourceCache[track.id] = Player.label(s)
             sourceLabel = Player.label(s)
             isLoading = false
+            if playedTo.isFinite, playedTo > 5 { resumeAt = playedTo }
             start(URL: u, loadID: id)
         }
     }
@@ -570,6 +573,19 @@ final class Player: ObservableObject {
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.songEnded() }
         }
+        // Mid-song trouble (the link expired, the connection dropped, YouTube cut a long download):
+        // before, the song just sat there, stuck. Now it gets a fresh link and carries on.
+        let id = loadID
+        troubleObservers.forEach(NotificationCenter.default.removeObserver)
+        stallTask?.cancel()
+        troubleObservers = [
+            NotificationCenter.default.addObserver(forName: .AVPlayerItemPlaybackStalled, object: item, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.stalled(loadID: id) }
+            },
+            NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.midSongTrouble("the stream broke", loadID: id) }
+            },
+        ]
         av.replaceCurrentItem(with: item)
         if !PlaybackCheck.muted { try? AVAudioSession.sharedInstance().setActive(true) }
         av.defaultRate = speed
@@ -581,6 +597,49 @@ final class Player: ObservableObject {
         isPlaying = true
         updateNowPlaying()
         saveState()
+    }
+
+    private var troubleObservers: [NSObjectProtocol] = []
+    private var stallTask: Task<Void, Never>?
+    /// How often the current song was given a fresh link mid-way, and where it last stopped.
+    private var recoveries = (id: "", count: 0, at: 0.0)
+
+    /// Out of sound mid-song: iOS waits for more, which is right for a short dip, but a dead link
+    /// never comes back. Still silent after 8 s: a fresh link.
+    private func stalled(loadID id: Int) {
+        guard id == loadID, av.currentTime().seconds > 0.5 else { return }  // the start has its own 15 s check
+        trace("stall #\(id) at \(Int(av.currentTime().seconds))s")
+        stallTask?.cancel()
+        stallTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            guard let self, !Task.isCancelled, id == self.loadID, self.isPlaying, self.av.timeControlStatus != .playing else { return }
+            self.midSongTrouble("no sound for 8 s", loadID: id)
+        }
+    }
+
+    /// A fresh link for the song playing, carrying on from the same second, as Android does. A link
+    /// that breaks again at the same spot is dead: then the usual path (another source, else skip).
+    private func midSongTrouble(_ why: String, loadID id: Int) {
+        guard id == loadID, let track = current, isPlaying, !isLoading else { return }
+        let at = av.currentTime().seconds
+        guard at.isFinite else { return }
+        if recoveries.id != track.id { recoveries = (track.id, 0, -10) }
+        guard recoveries.count < 3, at > recoveries.at + 5 else { streamFailed(nil, loadID: id); return }
+        recoveries = (track.id, recoveries.count + 1, at)
+        trace("trouble #\(id) \(track.title) at \(Int(at))s: \(why); fresh link")
+        streamCache[track.id] = nil; sourceCache[track.id] = nil; prepared = nil
+        if Downloads.shared.localURL(track.id) != nil || Settings.shared.offlineMode { return }
+        isLoading = true
+        Task {
+            let s = try? await AalapCore.shared.stream(track: track)
+            guard id == loadID else { return }
+            isLoading = false
+            guard let s, let u = URL(string: s.url) else { streamFailed(nil, loadID: id); return }
+            streamCache[track.id] = s.url; sourceCache[track.id] = Player.label(s)
+            sourceLabel = Player.label(s)
+            if at > 2 { resumeAt = at }
+            start(URL: u, loadID: id)
+        }
     }
 
     private func songEnded() {
@@ -744,4 +803,20 @@ final class Player: ObservableObject {
             }
         }
     }
+}
+
+/// Song links found earlier, forgotten after two hours. YouTube's expire after about six, and the
+/// iPhone keeps Aalap paused in memory for days: an old link failed, and the song sat silent until
+/// the 15 s check gave up on it.
+struct LinkCache {
+    private var links: [String: (url: String, at: Date)] = [:]
+    var count: Int { links.count }
+    subscript(id: String) -> String? {
+        get {
+            guard let l = links[id], Date().timeIntervalSince(l.at) < 2 * 3600 else { return nil }
+            return l.url
+        }
+        set { links[id] = newValue.map { ($0, Date()) } }
+    }
+    mutating func removeAll() { links.removeAll() }
 }

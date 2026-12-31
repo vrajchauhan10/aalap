@@ -151,8 +151,33 @@ object AalapCore {
             // Spotify-owned playlists are shown as Aalap's, as on Android.
                 .map { if (it.subtitle == "Spotify") it.copy(subtitle = "Aalap") else it }
             if (items.isEmpty() || s.title.isNullOrBlank()) null else AalapSection(s.title!!, items)
-        }
+        }.also { if (it.isNotEmpty()) saveHome(it) }
     }
+
+    // Home's rows from last time, shown at once on opening while Spotify is asked again (Home was
+    // empty until Spotify answered, which after days away meant a new login token first).
+    private val homeStore get() = com.music.aalap.Kv.named("aalap_home")
+
+    fun homeCached(): List<AalapSection> = runCatching {
+        (kotlinx.serialization.json.Json.parseToJsonElement(homeStore.getString("rows") ?: "[]") as kotlinx.serialization.json.JsonArray).map { e ->
+            val o = e as kotlinx.serialization.json.JsonObject
+            AalapSection((o["t"] as kotlinx.serialization.json.JsonPrimitive).content,
+                (o["i"] as kotlinx.serialization.json.JsonArray).map { it ->
+                    val a = it as kotlinx.serialization.json.JsonArray
+                    fun s(i: Int) = (a[i] as kotlinx.serialization.json.JsonPrimitive).content
+                    AalapCollection(s(0), s(1), s(2), s(3), s(4))
+                })
+        }
+    }.getOrDefault(emptyList())
+
+    private fun saveHome(rows: List<AalapSection>) = homeStore.putString("rows", kotlinx.serialization.json.JsonArray(rows.map { r ->
+        kotlinx.serialization.json.JsonObject(mapOf(
+            "t" to kotlinx.serialization.json.JsonPrimitive(r.title),
+            "i" to kotlinx.serialization.json.JsonArray(r.items.map { c ->
+                kotlinx.serialization.json.JsonArray(listOf(c.id, c.kind, c.title, c.subtitle, c.imageUrl).map { kotlinx.serialization.json.JsonPrimitive(it) })
+            }),
+        ))
+    }).toString())
 
     /** Library: Liked Songs first, then your playlists. */
     suspend fun library(): List<AalapCollection> = call(emptyList()) {
@@ -392,14 +417,17 @@ object AalapCore {
      * Same as [stream] but without the source named [avoid] ("JioSaavn", "YouTube", "Gaana"): the
      * player asks again this way when the link it got wouldn't play (expired, blocked, wrong format).
      */
-    suspend fun streamAvoiding(track: AalapTrack, avoid: String): AalapStream? = kotlinx.coroutines.withContext(work) { try {
+    suspend fun streamAvoiding(track: AalapTrack, avoid: String): AalapStream? = kotlinx.coroutines.withContext(streams) { try {
         val sec = (track.durationMs / 1000).toInt()
         val saavn = saavnOn && avoid != "JioSaavn"
-        (if (saavn) SaavnResolver.resolve(track.title, track.artists, sec, maxKbps = maxKbps)?.let { AalapStream(it.url, it.kbps, "JioSaavn") } else null)
-            ?: (if (YouTubeStream.enabled && avoid != "YouTube") youTubeStream(track) else null)
-            ?: (if (gaanaOn && avoid != "Gaana") GaanaSource.resolve(track.title, track.artists, sec)?.let { AalapStream(it, 128, "Gaana") } else null)
-            ?: (if (saavn) SaavnResolver.resolve(track.title, track.artists, sec, relaxed = true, maxKbps = maxKbps)
-                ?.let { AalapStream(it.url, it.kbps, "JioSaavn") } else null)
+        // Each source gets a limit of its own, so one that hangs can't hold the song for minutes.
+        suspend fun <T> capped(ms: Long, find: suspend () -> T?): T? =
+            try { kotlinx.coroutines.withTimeoutOrNull(ms) { find() } } catch (e: CancellationException) { throw e } catch (e: Throwable) { lastError = e.message; null }
+        (if (saavn) capped(9_000) { SaavnResolver.resolve(track.title, track.artists, sec, maxKbps = maxKbps)?.let { AalapStream(it.url, it.kbps, "JioSaavn") } } else null)
+            ?: (if (YouTubeStream.enabled && avoid != "YouTube") capped(20_000) { youTubeStream(track) } else null)
+            ?: (if (gaanaOn && avoid != "Gaana") capped(10_000) { GaanaSource.resolve(track.title, track.artists, sec)?.let { AalapStream(it, 128, "Gaana") } } else null)
+            ?: (if (saavn) capped(9_000) { SaavnResolver.resolve(track.title, track.artists, sec, relaxed = true, maxKbps = maxKbps)
+                ?.let { AalapStream(it.url, it.kbps, "JioSaavn") } } else null)
             .also { if (it == null) lastError = "Not found on the music source" }
     } catch (e: CancellationException) {
         throw e
@@ -416,6 +444,15 @@ object AalapCore {
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val work = kotlinx.coroutines.Dispatchers.Default.limitedParallelism(1)
+
+    /**
+     * Finding audio has a lane of its own. It shared [work] with picking the next songs, which
+     * takes up to ~4 s a song for 20 songs (much longer on a slow network after days away): the
+     * song you tapped, and the next song's link, waited behind it, for minutes at worst. The two
+     * share only YouTube's remembered-video list, which has its own lock.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val streams = kotlinx.coroutines.Dispatchers.Default.limitedParallelism(1)
 
     private suspend fun youTubeStream(track: AalapTrack): AalapStream? {
         val known = YouTubeStream.knownVideo(com.music.aalap.PlayQuery.build(spotifyIdOf(track.id), track.title, track.artists))

@@ -46,8 +46,9 @@ object AalapToday {
     fun today(): String = NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }.stringFromDate(NSDate())
 
     /** Today's list if it was already built today, else empty (instant, for the Home card). */
-    fun cached(): List<AalapTodaySong> =
-        if (store.getString("stamp") == today()) read("today") else emptyList()
+    /** The last list kept, from any day: Home shows it at once while today's is made (it showed
+     *  nothing until the new list was ready, a minute or more after days away). */
+    fun cached(): List<AalapTodaySong> = read("today")
 
     /** When today's list was built (ms since 1970), 0 if not yet. */
     fun updatedAt(): Long = if (store.getString("stamp") == today()) store.getLong("at") else 0L

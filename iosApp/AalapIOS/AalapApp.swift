@@ -52,8 +52,8 @@ struct AalapApp: App {
             // The progress ticker only runs while the app is on screen (battery).
             player.setScreenVisible(phase == .active)
             if phase == .background { player.saveState() }
-            if phase == .active { TrainerRunner.shared.maybeRun(); PosterRotation.shared.back() }
-            if phase == .background { PosterRotation.shared.left() }
+            if phase == .active { TrainerRunner.shared.appOpened(); PosterRotation.shared.back() }
+            if phase == .background { TrainerRunner.shared.appLeft(); PosterRotation.shared.left() }
         }
     }
 }

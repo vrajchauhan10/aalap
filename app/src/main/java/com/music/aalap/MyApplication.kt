@@ -66,10 +66,12 @@ class MyApplication : Application(), androidx.appfunctions.service.AppFunctionCo
         // Whether any Aalap screen is showing (background starts need a foreground service).
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: android.app.Activity) {
+                if (visible == 0) com.music.aalap.data.recommendation.engine.Trainer.appOpened(this@MyApplication)
                 visible++; com.music.aalap.di.SongPlayer.onAppVisible(true); com.music.aalap.ui.theme.ScreenState.onScreen = true
             }
             override fun onActivityStopped(a: android.app.Activity) {
                 visible = (visible - 1).coerceAtLeast(0)
+                if (visible == 0) com.music.aalap.data.recommendation.engine.Trainer.appLeft(this@MyApplication)
                 if (visible == 0) { com.music.aalap.di.SongPlayer.onAppVisible(false); com.music.aalap.ui.theme.ScreenState.onScreen = false }
             }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
@@ -93,10 +95,8 @@ class MyApplication : Application(), androidx.appfunctions.service.AppFunctionCo
         }
         // Offline mode + network watcher (also drives Wi-Fi auto-downloads).
         com.music.aalap.data.preferences.OfflineState.init(this)
-        // The engine's weekly lesson from playlists (Wi-Fi only; see Trainer), 30 s after start.
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            runCatching { com.music.aalap.data.recommendation.engine.Trainer.maybeRun(this) }
-        }, 30_000)
+        // The engine's weekly lesson from playlists (Wi-Fi only) starts when you leave the app or a
+        // few minutes after opening it (see Trainer.appOpened / appLeft), not 30 s after start.
         // History is kept for a day: clear older plays once per start, off the main thread.
         Thread { runCatching { com.music.aalap.data.preferences.pruneListeningHistory(this) } }.start()
 

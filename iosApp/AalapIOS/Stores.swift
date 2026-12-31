@@ -242,8 +242,10 @@ final class Updater: ObservableObject {
 @MainActor
 final class MixStore {
     static let shared = MixStore()
-    private var cached: [AalapMix] = []
+    // The last mixes made (kept between openings) until new ones are built.
+    private var cached: [AalapMix] = AalapMixes.shared.saved()
     private var builtAt = Date.distantPast
+    var kept: [AalapMix] { cached }
     private var building = false
 
     func mixes(recent: [AalapTrack], force: Bool = false) async -> [AalapMix] {
@@ -260,9 +262,14 @@ final class MixStore {
 
 // MARK: - Weekly learning
 
-/// Runs the weekly learning round (the shared `AalapTrainer`) when the app opens. iOS can't wake the
-/// app on a schedule, so each opening reads a few playlists and a cut-short round resumes next time.
-/// Weekly refreshes wait for Wi-Fi; the first round and new languages run on any network.
+/// Runs the weekly learning round (the shared `AalapTrainer`). iOS can't wake the app on a schedule,
+/// so it runs when you leave the app (it keeps going while music plays) or after a few minutes in it,
+/// and a cut-short round resumes next time. Weekly refreshes wait for Wi-Fi; the first round and new
+/// languages run on any network.
+///
+/// It used to start the moment the app opened, right when Home was loading and you were picking a
+/// song: its playlist reads and database writes competed with both (the learning database is used
+/// one job at a time), and after a few days away a round was always due.
 @MainActor
 final class TrainerRunner {
     static let shared = TrainerRunner()
@@ -270,6 +277,32 @@ final class TrainerRunner {
     private var unmetered = true
     private var running = false
     private var lastCheck = Date.distantPast
+    /// When the app last came on screen: the first minutes are left to Home and your songs.
+    private var openedAt = Date.distantPast
+    private static let quietAfterOpen: TimeInterval = 180
+    private var pending: Task<Void, Never>?
+
+    /// The app came on screen: a round may start once it's been open a few minutes.
+    func appOpened() {
+        openedAt = Date()
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(TrainerRunner.quietAfterOpen * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.maybeRun()
+        }
+    }
+
+    /// The app left the screen: a good moment (music keeps the app running in the background).
+    func appLeft() {
+        pending?.cancel()
+        maybeRun()
+    }
+
+    /// Open and only just opened: wait.
+    private var busyMoment: Bool {
+        UIApplication.shared.applicationState == .active && Date().timeIntervalSince(openedAt) < TrainerRunner.quietAfterOpen
+    }
 
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
@@ -292,6 +325,8 @@ final class TrainerRunner {
         }
         Task {
             while true {
+                // Reopened meanwhile: give Home and your songs the first minutes, then carry on.
+                while busyMoment { try? await Task.sleep(nanoseconds: 15_000_000_000) }
                 let more = (try? await AalapTrainer.shared.runSlice(unmetered: unmetered, maxFeeds: 5, force: false))?.boolValue ?? false
                 if !more { break }
             }

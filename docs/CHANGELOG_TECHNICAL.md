@@ -69,6 +69,25 @@ performance implications · known limitations.
 - iPhone mini player: horizontal `DragGesture` (72 pt; left = `next()`, right = new `previousSong()`
   without Back's restart; up = open), slide-out/slide-in as Android's `MiniPlayer`. Checked muted
   (`-muted` launch argument) on the simulator with XCUITest.
+- Performance after idle days (9.14.0). Causes found by reading the code (not yet measured on a phone):
+  (1) `AndroidSqlDb`/`AppleSqlDb` take one lock for every read and write; `putVecs` wrote the whole
+  model in one transaction and the Trainer started 30 s after launch (iOS: on every `.active`), so
+  Quick picks, recommendations and tags waited, and on Android the parked IO threads also delayed
+  song lookups. Now: Android WAL + reads without the app lock; writes log (tag `AalapDb`, kept in
+  release) when held/waited > 1 s; `putVecs` in 400-row transactions; Trainer/`TrainerRunner` start on
+  leaving the app or 3 min after opening and pause during the first 3 min after reopening.
+  (2) iOS `AalapCore.work` (limitedParallelism(1)) ran both `streamAvoiding` and `smartNextEach`
+  (~4 s/song × 20): stream lookups now have their own lane (`streams`); the only shared state,
+  `YouTubeStream.knownVideos`, is under an NSLock. Per-source caps (Saavn 9 s, YouTube 20 s, Gaana
+  10 s) and HttpTimeout on the YouTube/Gaana clients (they had none: iOS's 60 s default).
+  (3) Quick picks (Android) waited for YouTube suggestions + `freshPicks` + 2 chart reads with no
+  limit and showed nothing meanwhile: last list shown at once (`quickPicksKept`), sources in a detached
+  scope with one 12 s deadline; a list made without new songs isn't stored as today's. Aaj ka Aalap
+  (both) and iOS Home rows / mixes show the kept copy at once.
+  (4) Stream link caches had no age: Android `TimedLinks` / iOS `LinkCache`, 2 h.
+  (5) iOS had no mid-song recovery: `AVPlayerItemPlaybackStalled` (8 s still silent) and
+  `FailedToPlayToEndTime` get a fresh link resuming at the same second (3 tries, must progress 5 s);
+  the start-up retry also resumes where it broke.
 - iOS Snapchat as a snap without Creative Kit (9.13.0): the iPhone share sheet's Snapchat extension only
   sends to chats, unlike Android's ACTION_SEND which opens the snap editor. While `snapKitLive` is false,
   a Snapchat button (shown when `snapchat://` opens) saves the file to Photos and opens `snapchat://`

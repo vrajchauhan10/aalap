@@ -175,8 +175,9 @@ struct HomeView: View {
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var player: Player
     @ObservedObject private var history = History.shared
-    @State private var sections: [AalapSection] = []
-    @State private var mixes: [AalapMix] = []
+    // Last time's rows and mixes show at once; fresh ones replace them when they arrive.
+    @State private var sections: [AalapSection] = AalapCore.shared.homeCached()
+    @State private var mixes: [AalapMix] = MixStore.shared.kept
     @State private var loading = true
     @ObservedObject private var settings = Settings.shared
     /// "More for you" tapped: the rest of Home shows until the app closes.
@@ -371,7 +372,8 @@ struct HomeView: View {
     private func load() async {
         loading = true
         if session.loggedIn {
-            sections = (try? await AalapCore.shared.home()) ?? []
+            // A failed or empty answer keeps what's showing instead of blanking Home.
+            if let fresh = try? await AalapCore.shared.home(), !fresh.isEmpty { sections = fresh }
         } else {
             // Without an account: popular playlists as Home rows.
             var out: [AalapSection] = []

@@ -59,6 +59,7 @@ phone check as the next step.
 | Playlist rename, remove song, reorder (own playlists) | **S** (`AalapCore`) | 🟡 built on the Spotify client's edit calls; **unverified** (needs a logged-in account to test) · delete playlist ⬜ (no call in the client) |
 | Search (songs, artists, albums, playlists) | S | ✅ · ⬜ podcasts, explore tiles, languages/moods |
 | Search: Recently played (last 4 songs, one tap plays again, See all) | A | ✅ from `History` |
+| Fast after idle days: kept Home lists shown at once, source time limits, learning only when the app is quiet, small database writes, 2 h link expiry, mid-song recovery | — (`HomeMixes.quickPicksKept`, `Trainer.appOpened/appLeft`, `AndroidSqlDb` / `AalapCore.streams`, `TrainerRunner`, `Player.midSongTrouble`, `RecoDb.putVecs`) | ✅ both. Android also lets database reads run beside writes (WAL); 🔁 iPhone keeps one connection (reads still wait for a write) but writes are short, and song lookups have their own lane |
 | Look: Android's colours, mini player, Search layout (top result, filter chips, quick searches, mood tiles), Home header (name, version, Liked/Downloads/History/Wrapped, Continue listening) | A | ✅ SwiftUI · 🔁 iPhone quick searches are a fixed list (Android: today's trending); a mood tile searches that mood (Android opens a mood station) |
 | Lyrics (Spotify → LRCLIB), synced | S `Lrclib` (A: `LyricsApi` duplicate) | ✅ · ⬜ translate lyrics |
 | Artist page | S | ✅ · ⬜ follow/unfollow |

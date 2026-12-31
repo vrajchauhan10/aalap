@@ -61,6 +61,8 @@ class HomeViewModel @Inject constructor(
         _favourites.value = M.allTimeFavourites(appContext)
         launch { runCatching { jumpBackIn.value = M.jumpBackIn(appContext) } }
         if (!skipQuickPicks) launch { loadQuickPicks(force) }
+        // Yesterday's Aaj ka Aalap shows until today's is ready (the card was empty meanwhile).
+        if (today.value.isEmpty()) runCatching { M.todayKept() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { today.value = it }
         launch { runCatching { today.value = M.todayPlaylist(appContext) } }
         launch { runCatching { stations.value = M.artistStations(appContext) } }
         launch {
@@ -78,6 +80,10 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun loadQuickPicks(force: Boolean) {
+        // The last picks show at once (any day's); today's replace them when they're made. Home's
+        // grid used to stay on "loading" until then: minutes, after a few days away.
+        if (quickPicks.value.isEmpty()) runCatching { M.tagged(appContext, M.quickPicksKept(appContext)) }.getOrNull()
+            ?.takeIf { it.isNotEmpty() }?.let { quickPicks.value = it; quickPicksStatus.value = PicksStatus.READY }
         if (quickPicks.value.isEmpty()) quickPicksStatus.value = PicksStatus.LOADING
         val result = runCatching { M.tagged(appContext, M.quickPicks(appContext, force)) }
         result.exceptionOrNull()?.let { android.util.Log.w("HomeViewModel", "quick picks failed: $it") }
