@@ -624,7 +624,8 @@ struct SearchView: View {
             let shown = Array(played.prefix(showAllPlayed ? 30 : 4))
             // Each row is known by its song (not its position), so a list that changes never shows old rows.
             ForEach(Array(shown.enumerated()), id: \.element.id) { _, t in
-                SongResultRow(track: t, playing: player.current?.id == t.id)
+                SongResultRow(track: t, playing: player.current?.id == t.id,
+                              onRemove: { withAnimation(.easeOut(duration: 0.2)) { history.remove(t) } })
                     .onTapGesture { focused = false; player.startRadio(t, announce: false) }
                     .trackMenu(t)
             }
@@ -724,6 +725,8 @@ struct SearchView: View {
 struct SongResultRow: View {
     let track: AalapTrack
     var playing = false
+    /// Shown as a ✕ at the end (Recently played): takes the row off that list.
+    var onRemove: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 12) {
@@ -733,6 +736,14 @@ struct SongResultRow: View {
                 Text("Song • \(track.artists)").font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if let onRemove {
+                Button(action: onRemove) {
+                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
+                        .frame(width: 36, height: 36).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove from Recently played")
+            }
         }
         .padding(.horizontal, 16).padding(.vertical, 7)
         .contentShape(Rectangle())

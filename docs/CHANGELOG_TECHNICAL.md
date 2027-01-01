@@ -4,6 +4,14 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+- 2027-01-01 · ✕ on Search's Recently played rows. Android: `HomeMixes.hideFromRecentlyPlayed`
+  stores song key → time in prefs `aalap_recent_hidden` (max 200); `recentlyPlayed()` skips a song
+  unless it was played after that time (YouTube history has no times: stays hidden). The listening
+  history itself is untouched (stats, recommendations). `SearchSongRow(onRemove, modifier)`.
+  iOS: `History.remove` (that list only backs Recently played and mix seeds; a new play re-adds it).
+  Tested: vivo release build, ✕ removed the row, still gone after leaving and reopening Search;
+  app unit tests pass; iOS Release build compiles (iPhone not connected, not tried on it).
+
 ## 2026-12-23 — Motion and minimal fronts (9.11.0)
 - Player grows out of the mini player: the mini player stores its on-screen box in
   `SheetCover.miniOnScreen` (on layout only); `SheetLayer(growFromMini = true)` for `Routes.Player` animates

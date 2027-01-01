@@ -138,7 +138,7 @@ fun SumUpSearchScreen(
     // The songs you listened to last, every time Search opens: one tap plays a song again instead of
     // typing its name out. Read once per visit from the play history already kept on the phone.
     // The last 4 first; See all opens the rest (up to 30) right here, Show less folds it again.
-    val playedAll = remember { com.music.aalap.data.recommendation.HomeMixes.recentlyPlayed(context, 30) }
+    var playedAll by remember { mutableStateOf(com.music.aalap.data.recommendation.HomeMixes.recentlyPlayed(context, 30)) }
     var showAllPlayed by remember { mutableStateOf(false) }
     val played = if (showAllPlayed) playedAll else playedAll.take(4)
     // What you open from results is still noted: Home's "Jump back in" shows those artists and albums.
@@ -216,7 +216,13 @@ fun SumUpSearchScreen(
                         }
                     }
                     items(played.size, key = { i -> "played-" + played[i].id + played[i].title }) { i ->
-                        SearchSongRow(played[i], playedAll, searchViewModel, onLongClick = { menuSong = played[i] })
+                        val song = played[i]
+                        SearchSongRow(song, playedAll, searchViewModel, onLongClick = { menuSong = song },
+                            onRemove = {
+                                com.music.aalap.data.recommendation.HomeMixes.hideFromRecentlyPlayed(context, song)
+                                playedAll = playedAll.filterNot { it.title == song.title && it.singer == song.singer }
+                            },
+                            modifier = Modifier.animateItemPlacement())
                     }
                 }
                 // ── Quick searches, moods and the Explore grid, below Recently played ──
@@ -402,6 +408,9 @@ fun SearchSongRow(
     searchViewModel: SearchViewModel,
     onPlayed: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    // Shown as a ✕ at the end (Recently played): takes the row off that list.
+    onRemove: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var isLiked by remember { mutableStateOf(isSongLiked(context, song.id.toString())) }
@@ -413,7 +422,7 @@ fun SearchSongRow(
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(16.dp, 8.dp)
             .combinedClickable(
@@ -462,6 +471,16 @@ fun SearchSongRow(
         }
         // The tag ("Liked", "Your taste"…) says it all; like/unlike stays in the long-press menu.
         com.music.aalap.ui.components.SongTasteTag(song)
+        if (onRemove != null) {
+            androidx.compose.material3.IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Default.Close,
+                    contentDescription = "Remove from Recently played",
+                    tint = com.music.aalap.ui.theme.TextMuted,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
     }
 }
 

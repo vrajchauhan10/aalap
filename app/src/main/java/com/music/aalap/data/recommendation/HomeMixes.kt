@@ -420,14 +420,35 @@ object HomeMixes {
     // ── Recently played: your plays in Aalap, then on YouTube Music ─────────
 
     fun recentlyPlayed(c: Context, limit: Int = 20): List<SongsModel> {
+        val hidden = hiddenFromRecent(c)
         val aalap = com.music.aalap.data.preferences.getListeningHistory(c)
             .filter { it.url.isNotBlank() }
             .distinctBy { "${it.title.lowercase()}|${key(it.singer)}" }
+            // Removed with ✕: stays away until it's played again (a play after the removal).
+            .filter { e -> hidden["${e.title.lowercase()}|${key(e.singer)}"]?.let { e.ts > it } ?: true }
             .map { SongsModel(it.songId, it.title, it.album, it.singer, it.image, it.url, it.spotifyTrackId, durationMs = it.durationMs) }
         val seen = aalap.mapTo(HashSet()) { "${it.title.lowercase()}|${key(it.singer)}" }
-        val yt = YouTubeLibrary.historySongs(c).filter { "${it.title.lowercase()}|${key(it.singer)}" !in seen }
+        val yt = YouTubeLibrary.historySongs(c).filter { "${it.title.lowercase()}|${key(it.singer)}".let { k -> k !in seen && k !in hidden } }
         return (aalap + yt).take(limit)
     }
+
+    /**
+     * Takes a song off Recently played (the ✕ in Search). Only the list forgets it: the play history
+     * behind recommendations and stats is kept. Remembered by song with the time, so playing it
+     * again brings it back. At most 200 are kept (the oldest go first).
+     */
+    fun hideFromRecentlyPlayed(c: Context, song: SongsModel) {
+        val map = hiddenFromRecent(c).toMutableMap()
+        map["${song.title.lowercase()}|${key(song.singer)}"] = System.currentTimeMillis()
+        val kept = map.entries.sortedByDescending { it.value }.take(200)
+        val o = org.json.JSONObject(); kept.forEach { o.put(it.key, it.value) }
+        c.getSharedPreferences("aalap_recent_hidden", Context.MODE_PRIVATE).edit().putString("hidden", o.toString()).apply()
+    }
+
+    private fun hiddenFromRecent(c: Context): Map<String, Long> = runCatching {
+        val o = org.json.JSONObject(c.getSharedPreferences("aalap_recent_hidden", Context.MODE_PRIVATE).getString("hidden", null) ?: return emptyMap())
+        o.keys().asSequence().associateWith { o.getLong(it) }
+    }.getOrDefault(emptyMap())
 
     // ── Jump back in: what you opened and the artists you're into lately ───
 

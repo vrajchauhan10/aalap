@@ -107,6 +107,12 @@ final class History: ObservableObject {
         UserDefaults.standard.set(tracks.map(\.dict), forKey: key)
     }
 
+    /// The ✕ in Search's Recently played. Playing the song again puts it back on top.
+    func remove(_ t: AalapTrack) {
+        tracks.removeAll { $0.id == t.id }
+        UserDefaults.standard.set(tracks.map(\.dict), forKey: key)
+    }
+
     func clear() {
         tracks = []
         UserDefaults.standard.removeObject(forKey: key)

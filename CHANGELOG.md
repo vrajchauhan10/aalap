@@ -4,6 +4,12 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
+## Next version (not released yet)
+- **Remove a song from Recently played.** Each song in Search's Recently played now has a ✕.
+  Tapping it takes the song off the list; playing it again brings it back. Your play history,
+  stats and recommendations stay as they were.
+- iOS: the same ✕ in Search's Recently played.
+
 ## 9.14.0 — 31 Dec 2026 (build 120)
 - **Fast after days away.** Opening Aalap after a few idle days could take minutes before Home's
   Quick picks appeared or a song started. Home now shows your last Quick picks, Aaj ka Aalap and
