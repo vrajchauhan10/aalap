@@ -4,6 +4,26 @@ Significant technical changes only (user-facing notes stay in `/CHANGELOG.md`). 
 Template: date · change · files/modules · decisions · tests run (actual result) ·
 performance implications · known limitations.
 
+- 2027-01-01 · Liquid Glass on Android without the backdrop library (it needs Kotlin 2.3.21 +
+  Compose 1.11; the app is on 2.2.0 / 1.6.8, so the user chose our own). `ui/theme/LiquidGlass.kt`:
+  `liquidSource` records the pages into a `RenderNode` (redirecting `drawContext.canvas`, as Haze
+  0.7 did) and draws, per pane, a node that re-draws the piece under it with
+  `RenderEffect.createChainEffect(runtimeShader LENS, blur)`: SDF of the rounded rect, rim samples
+  outward along the normal with a circular profile (refraction), chromatic split at the rim,
+  vibrancy, tint, top-left/bottom-right specular, AA edge. API 33+ full; 31–32 blur + outline clip
+  + Compose rim; <31 the fill glass. Bars: tint ~55% near-black (`barTint`, readability over
+  covers, asked for by the user after 16% was unreadable), blur 8 dp. `Modifier.glass` (78 uses)
+  → `ClearGlassNode`: in place, clear body + `RIM` shader brush (same rim maths), no sampling — a
+  deferred "draw contents after the page" design was written and dropped: it drew over sticky
+  headers (z-order) and ignored page-transition alpha. Tab bar: `ui/navigation/LiquidTabBar.kt`
+  (labels, drag drop = a pane over the tab row's own layer with magnify 1.16 and `cutOut`, CLOCK_TICK
+  haptic per tab, spring snap, cancel on system cancel or release >64 dp off the bar). Haze removed.
+  Measured on the vivo (release, same Liked Songs scroll, 4 up + 4 down flings): 9.14.0 Haze 628
+  frames, 3.34% janky, p50 15 ms, p90 19, p99 31; Liquid Glass 605 frames, 2.31%, p50 11, p90 16,
+  p99 25. Checked on the vivo: tap, slow drag, fast swipe, cancelled drag (released far above),
+  Back, scrolling behind the bars. Not checked: Android 12 and older paths (no device), the haptic
+  (can't be felt over adb). iOS: `.tint(Theme.tabOrange)` on the system TabView (iOS 26 = Liquid
+  Glass tab bar with drag), pages keep `Theme.accent`; builds, iPhone not connected.
 - 2027-01-01 · ✕ on Search's Recently played rows. Android: `HomeMixes.hideFromRecentlyPlayed`
   stores song key → time in prefs `aalap_recent_hidden` (max 200); `recentlyPlayed()` skips a song
   unless it was played after that time (YouTube history has no times: stays hidden). The listening

@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeChild
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -55,66 +54,12 @@ object Glass {
 }
 
 /**
- * Glass in [shape]. [tint] washes it with a colour (the mini player takes the cover's), at
- * [tintAmount]; [strength] makes it more (1.2) or less (0.8) see-through.
+ * Glass in [shape]: Liquid Glass's clear material on Android 13+ (see [ClearGlassNode]), the
+ * see-through fill before. [tint] washes it with a colour at [tintAmount]; [strength] makes it
+ * more (1.2) or less (0.8) see-through, and above 1.5 nearly solid.
  */
-fun Modifier.glass(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, strength: Float = 1f): Modifier {
-    val base = Glass.fill.let { it.copy(alpha = (it.alpha * strength).coerceIn(0f, 1f)) }
-    val fill = if (tint == null) base else androidx.compose.ui.graphics.lerp(base, tint.copy(alpha = base.alpha), tintAmount)
-    val sheen = Glass.sheen
-    val specular = Glass.specular.toTypedArray()
-    val lens = Glass.lens
-    return this
-        .clip(shape)
-        .background(fill)
-        // Built once per size (the shape's outline and brushes); each frame just draws them.
-        .drawWithCache {
-            val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-            val top = Brush.verticalGradient(0f to sheen, 0.5f to Color.Transparent)
-            val edge = Brush.linearGradient(*specular, start = Offset.Zero, end = Offset(size.width, size.height))
-            // Strokes are centred on the outline and clipped to the shape, so each shows its inner half.
-            val rim = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx() * 2)
-            val band = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx() * 2)
-            val glow = Brush.linearGradient(0f to lens, 0.5f to Color.Transparent, 1f to lens.copy(alpha = lens.alpha * 0.6f), start = Offset.Zero, end = Offset(size.width, size.height))
-            onDrawWithContent {
-                drawPath(path, top)
-                drawContent()
-                drawPath(path, glow, style = band)
-                drawPath(path, edge, style = rim)
-            }
-        }
-}
-
-/**
- * Real frosted glass, Android 12 and later: the pages are drawn into one layer ([Modifier.haze]
- * in App) and the tab bar and mini player blur what's under them ([frosted]). Earlier Android
- * has no cheap blur, so there they keep the nearly solid glass.
- */
-object Frost {
-    val on: Boolean get() = android.os.Build.VERSION.SDK_INT >= 31
-    val state = androidx.compose.runtime.staticCompositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
-    /** The blur itself: clear like Liquid Glass (what's behind is softened, its colours and shapes
-     *  still easy to make out), yet enough that titles under the bar can't be read through it. */
-    fun style() = dev.chrisbanes.haze.HazeStyle(
-        tint = if (AalapPalette.isLight) Color(0x26FFFFFF) else Color(0x14100B1C),
-        blurRadius = 20.dp,
-        noiseFactor = 0.04f,
-    )
-}
-
-/**
- * Glass that blurs the page under it where Android can (12+), with a lighter see-through fill
- * on top; otherwise the nearly solid glass at [solidStrength].
- */
-@androidx.compose.runtime.Composable
-fun Modifier.frosted(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, solidStrength: Float = 2.4f): Modifier {
-    val state = Frost.state.current
-    return if (Frost.on && state != null) this
-        .hazeChild(state, shape, Frost.style())
-        // A light fill over the blur (~27%): Liquid Glass is mostly clear.
-        .glass(shape, tint, tintAmount, strength = 0.7f)
-    else glass(shape, tint, tintAmount, strength = solidStrength)
-}
+fun Modifier.glass(shape: Shape, tint: Color? = null, tintAmount: Float = 0.45f, strength: Float = 1f): Modifier =
+    glassFill(shape, tint, tintAmount, strength)
 
 /**
  * Once a list has scrolled, its content melts away over the top [height] instead of being cut

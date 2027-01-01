@@ -10,7 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import dev.chrisbanes.haze.haze
+import com.music.aalap.ui.theme.liquidSource
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.music.aalap.ui.navigation.MainBottomNavigation
@@ -43,10 +43,10 @@ fun App() {
         }
     }
 
-    // One blur source for the whole app: the pages. The tab bar and mini player sit outside it
-    // (in the bottom bar slot) and blur what scrolls under them.
-    val frost = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
-    androidx.compose.runtime.CompositionLocalProvider(com.music.aalap.ui.theme.Frost.state provides frost) {
+    // One glass source for the whole app: the pages. The tab bar and mini player sit outside it
+    // (in the bottom bar slot) and show what scrolls under them through Liquid Glass.
+    val glass = androidx.compose.runtime.remember { com.music.aalap.ui.theme.LiquidGlassState() }
+    androidx.compose.runtime.CompositionLocalProvider(com.music.aalap.ui.theme.LiquidGlass.pages provides glass) {
     androidx.compose.foundation.layout.Box {
     Scaffold(
         modifier = Modifier,
@@ -54,8 +54,7 @@ fun App() {
             MainBottomNavigation(navController = navController, bottomBarState = bottomBarState, bottomBarPlayerState)
         }
     ) {
-        val pages = if (com.music.aalap.ui.theme.Frost.on) Modifier.haze(frost, com.music.aalap.ui.theme.Frost.style()) else Modifier
-        androidx.compose.foundation.layout.Box(pages) {
+        androidx.compose.foundation.layout.Box(Modifier.liquidSource(glass)) {
             MyNavHost(navHostController = navController, bottomBarState = bottomBarState, bottomBarPlayerState)
         }
     }

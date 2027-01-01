@@ -182,9 +182,6 @@ dependencies {
     // chip rather than frame by frame on the processor: a few seconds, only when you share.
     implementation("androidx.media3:media3-transformer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
-    // Real frosted glass for the tab bar and mini player (blurs the page scrolling under them,
-    // Android 12+; a plain see-through fill below that). 0.7.x is the line built for Compose 1.6.
-    implementation("dev.chrisbanes.haze:haze:0.7.3")
     // The old-style media session API Google Assistant talks to (debug voice test sends through it).
     implementation("androidx.media:media:1.7.0")
 

@@ -21,18 +21,25 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack { HomeView().withDestinations() }
+                .tint(Theme.accent)
                 .withMiniPlayer($showPlayer, zoom: playerZoom, id: "mini0")
                 .tabItem { Label("Home", systemImage: "house.fill") }
                 .tag(0)
             NavigationStack { SearchView().withDestinations() }
+                .tint(Theme.accent)
                 .withMiniPlayer($showPlayer, zoom: playerZoom, id: "mini1")
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }
                 .tag(1)
             NavigationStack { LibraryView().withDestinations() }
+                .tint(Theme.accent)
                 .withMiniPlayer($showPlayer, zoom: playerZoom, id: "mini2")
                 .tabItem { Label("Library", systemImage: "music.note.list") }
                 .tag(2)
         }
+        // iOS 26's own tab bar is Liquid Glass: labels under the icons, and a glass drop you can
+        // press and slide between tabs (it follows the finger, snaps with a spring, ticks), as
+        // Android's. Only the chosen tab's colour is set here: the pages keep Aalap's saffron.
+        .tint(Theme.tabOrange)
         // Full screen (a sheet left the page showing above it); it still grows out of the mini player.
         .fullScreenCover(isPresented: $showPlayer) { PlayerView().zoomTransition("mini\(tab)", in: playerZoom) }
         .onReceive(NotificationCenter.default.publisher(for: PlaybackCheck.openPlayer)) { _ in showPlayer = true }

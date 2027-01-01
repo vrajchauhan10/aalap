@@ -55,7 +55,6 @@ import com.music.aalap.ui.theme.OnSaffron
 import com.music.aalap.ui.theme.Saffron
 import com.music.aalap.ui.theme.Surface
 import com.music.aalap.ui.theme.glass
-import com.music.aalap.ui.theme.frosted
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.navigationBars
 import com.music.aalap.ui.theme.TextMuted
@@ -88,9 +87,9 @@ fun MainBottomNavigation(navController: NavHostController, bottomBarState: Mutab
                 contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxWidth()
-                    // A soft fade under the bar so the gesture area isn't busy; light where the bar
-                    // is real glass, or the blur would be painted over.
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, if (com.music.aalap.ui.theme.Frost.on) AppBackground.copy(alpha = 0.55f) else AppBackground)))
+                    // Liquid Glass phones (12+): nothing behind the bars, so the page stays visible
+                    // round and through them. Older phones: a fade so the gesture area isn't busy.
+                    .then(if (com.music.aalap.ui.theme.LiquidGlass.blur) Modifier else Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, AppBackground))))
             ) {
                 Column(modifier = Modifier.navigationBarsPadding()) {
 
@@ -110,65 +109,48 @@ fun MainBottomNavigation(navController: NavHostController, bottomBarState: Mutab
                     val lastTab = remember { arrayOfNulls<String>(1) }
                     if (route != null && route != Routes.Player.route && route != Routes.Queue.route && !route.startsWith(PlayerReturn.ROUTE)) lastTab[0] = route
                     val currentRoute = lastTab[0] ?: route
-                    val barShape = RoundedCornerShape(32.dp)
                     // The bar sinks below the screen as the player grows out of the mini player
                     // (it showed over the player's buttons for the whole movement), and rises back
                     // as the player goes down. A move of its place only: nothing is rebuilt.
                     val sinkBy = with(androidx.compose.ui.platform.LocalDensity.current) {
                         androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this) + 24.dp.roundToPx()
                     }
-
-                    // Aalap's floating tab bar: a rounded capsule above the gesture area,
-                    // where the active tab grows into a saffron pill with its label.
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .layout { m, c ->
-                                val p = m.measure(c)
-                                layout(p.width, p.height) {
-                                    val r = com.music.aalap.ui.navigation.SheetCover.rise
-                                    p.placeRelativeWithLayer(0, ((p.height + sinkBy) * r).toInt()) { alpha = 1f - r * 0.7f }
+                    val selectedIndex = navItems.indexOfFirst { it.route == currentRoute }
+                    LiquidTabBar(
+                        items = navItems,
+                        selectedIndex = selectedIndex,
+                        modifier = Modifier.layout { m, c ->
+                            val p = m.measure(c)
+                            layout(p.width, p.height) {
+                                val r = com.music.aalap.ui.navigation.SheetCover.rise
+                                p.placeRelativeWithLayer(0, ((p.height + sinkBy) * r).toInt()) { alpha = 1f - r * 0.7f }
+                            }
+                        },
+                        onSelect = { item ->
+                            if (item == Routes.Home && currentRoute == Routes.Home.route) {
+                                val now = System.currentTimeMillis()
+                                if (now - HomeTabEvents.lastHomeTap < 450) {
+                                    HomeTabEvents.refresh.tryEmit(Unit)
+                                    HomeTabEvents.lastHomeTap = 0L
+                                } else HomeTabEvents.lastHomeTap = now
+                                return@LiquidTabBar
+                            }
+                            // Search tapped while on Search (a double tap from anywhere):
+                            // straight into typing, as in YouTube Music.
+                            if (item == Routes.Search && currentRoute == Routes.Search.route) {
+                                SearchTabEvents.focus.value = true
+                                return@LiquidTabBar
+                            }
+                            if (item.route == currentRoute) return@LiquidTabBar
+                            navController.navigate(item.route) {
+                                navController.graph.startDestinationRoute?.let {
+                                    popUpTo(item.route)
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
                             }
-                            .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 10.dp)
-                            .fillMaxWidth()
-                            .height(62.dp)
-                            // Frosted glass: the page scrolling under it is blurred (Android 12+).
-                            // Older phones: nearly solid (~90%), as at the cards' 62% song titles
-                            // showed through the tab labels (checked on the vivo).
-                            .frosted(barShape, solidStrength = 2.4f),
-                    ) {
-                        navItems.forEach { item ->
-                            NavTab(
-                                item = item,
-                                selected = currentRoute == item.route,
-                                onClick = {
-                                    if (item == Routes.Home && currentRoute == Routes.Home.route) {
-                                        val now = System.currentTimeMillis()
-                                        if (now - HomeTabEvents.lastHomeTap < 450) {
-                                            HomeTabEvents.refresh.tryEmit(Unit)
-                                            HomeTabEvents.lastHomeTap = 0L
-                                        } else HomeTabEvents.lastHomeTap = now
-                                        return@NavTab
-                                    }
-                                    // Search tapped while on Search (a double tap from anywhere):
-                                    // straight into typing, as in YouTube Music.
-                                    if (item == Routes.Search && currentRoute == Routes.Search.route) {
-                                        SearchTabEvents.focus.value = true
-                                        return@NavTab
-                                    }
-                                    navController.navigate(item.route) {
-                                        navController.graph.startDestinationRoute?.let {
-                                            popUpTo(item.route)
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
+                        },
+                    )
                 }
             }
         }
@@ -186,61 +168,3 @@ object HomeTabEvents {
     internal var lastHomeTap = 0L
 }
 
-@Composable
-private fun NavTab(item: Routes, selected: Boolean, onClick: () -> Unit) {
-    // The chosen tab is a lens of saffron-tinted glass with a light-catching edge (as the iPhone's
-    // Liquid Glass tab bar), its icon and label in saffron; it was a solid orange pill.
-    val light = com.music.aalap.ui.theme.AalapPalette.isLight
-    val pill by animateColorAsState(if (selected) Saffron.copy(alpha = if (light) 0.20f else 0.24f) else Color.Transparent, label = "tabPill")
-    val content by animateColorAsState(if (selected) (if (light) Color(0xFFD0601A) else Saffron) else TextMuted, label = "tabContent")
-    val lit by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, label = "tabLit")
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .pressSquish(0.9f)
-            .clip(RoundedCornerShape(24.dp))
-            .background(pill)
-            .drawWithCache {
-                val edge = Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.55f), 0.35f to Color.White.copy(alpha = 0.10f),
-                    0.7f to Color.Transparent, 1f to Color.White.copy(alpha = 0.22f),
-                    start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width, size.height),
-                )
-                val r = 24.dp.toPx(); val w = 1.dp.toPx()
-                onDrawWithContent {
-                    drawContent()
-                    if (lit > 0f) drawRoundRect(
-                        edge, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
-                        size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r), alpha = lit,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(w),
-                    )
-                }
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .animateContentSize(),
-    ) {
-        // Chosen: the icon pops in with a small spring and a tilt that straightens.
-        Icon(
-            painter = painterResource(id = item.icon),
-            contentDescription = item.label,
-            tint = content,
-            modifier = Modifier.size(22.dp).kickOn(selected, enabled = selected),
-        )
-        AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally(),
-        ) {
-            Row {
-                Spacer(Modifier.width(8.dp))
-                Text(item.label, color = content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}

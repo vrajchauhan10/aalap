@@ -1,6 +1,6 @@
 package com.music.aalap.ui.components
 
-import com.music.aalap.ui.theme.frosted
+import com.music.aalap.ui.theme.liquidGlass
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.music.aalap.ui.theme.glass
@@ -183,10 +183,12 @@ fun MiniPlayer(navController: NavHostController) {
                 val at = IntArray(2).also { rootView.getLocationOnScreen(it) }
                 com.music.aalap.ui.navigation.SheetCover.miniOnScreen = c.boundsInWindow().translate(at[0].toFloat(), at[1].toFloat())
             }
-            // Frosted glass washed with the cover's colour (a lighter wash on cream): the page under
-            // it is blurred on Android 12+. Older phones: ~93% solid, as lighter the song titles
-            // scrolling under it showed through its own title (checked on the vivo).
-            .frosted(cardShape, tint = shownTint, tintAmount = if (com.music.aalap.ui.theme.AalapPalette.isLight) 0.18f else 0.4f, solidStrength = 2.45f)
+            // Liquid Glass: the page moves live under it, bent at the rim, smoky enough that the
+            // song's name reads over any cover, leaning a little toward this cover's colour. Older phones: ~93% solid, as lighter the song
+            // titles scrolling under it showed through its own title (checked on the vivo).
+            .liquidGlass(cornerRadius = 22.dp, tint = { androidx.compose.ui.graphics.lerp(com.music.aalap.ui.theme.LiquidGlass.barTint, shownTint.copy(alpha = com.music.aalap.ui.theme.LiquidGlass.barTint.alpha), 0.3f) },
+                blur = 8.dp, refractHeight = 16.dp, refractAmount = 10.dp, solidStrength = 2.45f)
+            .clip(cardShape)
             .barCelebration(likeBurst, 22.dp)
             .padding(start = 10.dp, end = 10.dp, top = 4.dp)
             .clipToBounds()

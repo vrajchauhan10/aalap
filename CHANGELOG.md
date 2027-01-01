@@ -5,6 +5,16 @@ Every change to the app raises the version: each change bumps the minor number
 always see it as an update. Newest first.
 
 ## Next version (not released yet)
+- **Liquid Glass.** The tab bar and mini player are now real Liquid Glass, as on the iPhone: the
+  page scrolls live behind them and bends at their rounded edges, with a thin line of light on the
+  rim. They're smoky enough that Home, Search, Library and the song's name read over any cover.
+  Cards, chips, search boxes and buttons everywhere get the same clear glass and light rim.
+- **Slide between tabs.** All three tabs now show their name under the icon. Press anywhere on
+  the tab bar and slide: a glass drop follows your finger, the tabs light up orange as it passes
+  with a light tick for each, and letting go opens the tab it's on. Tapping works as before, and
+  the drop follows the Back button too. Scrolling is a little smoother than with the old blur.
+- iOS: the iPhone already uses Apple's own Liquid Glass everywhere, and on iOS 26 its tab bar has
+  the same labels and slide-between-tabs drop; the chosen tab is now the same orange as Android.
 - **Remove a song from Recently played.** Each song in Search's Recently played now has a ✕.
   Tapping it takes the song off the list; playing it again brings it back. Your play history,
   stats and recommendations stay as they were.

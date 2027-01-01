@@ -75,6 +75,8 @@ enum Theme {
     static let muted = dynamic(dark: 0xB8AFC9, light: 0x6E6280)
     static let hairline = dynamic(dark: 0xFFFFFF, light: 0x1A1226, darkAlpha: 0.13, lightAlpha: 0.10)
     static let accent = dynamic(dark: 0xFF8A3D, light: 0xD9600F)
+    /// The chosen tab's orange, as Android's Liquid Glass tab bar (a deeper one on cream).
+    static let tabOrange = dynamic(dark: 0xF2914A, light: 0xD0601A)
     static let gold = dynamic(dark: 0xFFC56B, light: 0xB86E00)
 }
 
