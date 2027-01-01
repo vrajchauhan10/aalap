@@ -4,7 +4,7 @@ Every change to the app raises the version: each change bumps the minor number
 (3.1 → 3.2 → 3.3 …) and the build number (`versionCode`) goes up by one, so phones
 always see it as an update. Newest first.
 
-## Next version (not released yet)
+## 9.15.0 — 1 Jan 2027 (build 121)
 - **Liquid Glass.** The tab bar and mini player are now real Liquid Glass, as on the iPhone: the
   page scrolls live behind them and bends at their rounded edges, with a thin line of light on the
   rim. They're smoky enough that Home, Search, Library and the song's name read over any cover.
